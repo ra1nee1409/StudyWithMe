@@ -449,33 +449,34 @@
           badgeBg = 'bg-secondary-fixed/50 text-secondary';
         }
 
+        const escCat = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         html += `
           <div class="root-category-card rounded-xl border border-surface-container/60 bg-surface-card overflow-hidden shadow-xs transition-all"
-               data-id="${root.id}" data-name="${root.tenDanhMuc.toLowerCase()}" data-slug="${(root.duongDanSlug || '').toLowerCase()}" data-loai="${root.loaiDanhMuc}" data-status="${root.kichHoat ? 'ACTIVE' : 'INACTIVE'}">
+               data-id="${Number(root.id) || 0}" data-name="${escCat((root.tenDanhMuc || '').toLowerCase())}" data-slug="${escCat((root.duongDanSlug || '').toLowerCase())}" data-loai="${escCat(root.loaiDanhMuc)}" data-status="${root.kichHoat ? 'ACTIVE' : 'INACTIVE'}">
             
             <!-- Root Category Header Bar -->
             <div class="p-4 bg-surface-container-low/50 hover:bg-surface-container-low transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-surface-container/40">
               <div class="flex items-center gap-3 min-w-0">
-                <button type="button" onclick="toggleGroupCollapse(${root.id})" class="p-1 rounded-md hover:bg-surface-container text-on-surface-variant cursor-pointer transition-all">
-                  <span class="material-symbols-outlined text-[20px] transition-transform duration-200" id="chevron-group-${root.id}">expand_more</span>
+                <button type="button" onclick="toggleGroupCollapse(${Number(root.id) || 0})" class="p-1 rounded-md hover:bg-surface-container text-on-surface-variant cursor-pointer transition-all">
+                  <span class="material-symbols-outlined text-[20px] transition-transform duration-200" id="chevron-group-${Number(root.id) || 0}">expand_more</span>
                 </button>
 
                 <div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0 shadow-xs border border-surface-container">
-                  <span class="material-symbols-outlined text-[22px]">${root.linkIcon || 'folder'}</span>
+                  <span class="material-symbols-outlined text-[22px]">${escCat(root.linkIcon || 'folder')}</span>
                 </div>
 
                 <div class="flex flex-col min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-extrabold text-sm text-on-surface truncate">${root.tenDanhMuc}</span>
+                    <span class="font-extrabold text-sm text-on-surface truncate">${escCat(root.tenDanhMuc)}</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeBg}">
-                      ${root.loaiDanhMucTen || 'Cấp học'}
+                      ${escCat(root.loaiDanhMucTen || 'Cấp học')}
                     </span>
                     ${!root.kichHoat ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-outline">Đang ẩn</span>' : ''}
                   </div>
                   <div class="flex items-center gap-2 text-[11px] text-on-surface-variant mt-0.5">
-                    <span class="font-mono text-outline">/khoa-hoc/${root.duongDanSlug || ''}</span>
+                    <span class="font-mono text-outline">/khoa-hoc/${escCat(root.duongDanSlug || '')}</span>
                     <span>•</span>
-                    <span>Thứ tự: <strong>${root.thuTuHienThi ?? 0}</strong></span>
+                    <span>Thứ tự: <strong>${Number(root.thuTuHienThi ?? 0)}</strong></span>
                     <span>•</span>
                     <span class="text-secondary font-semibold">${subCount} môn học trực thuộc</span>
                     <span>•</span>
@@ -487,51 +488,51 @@
               <!-- Root Actions -->
               <div class="flex items-center gap-2 shrink-0 ml-auto md:ml-0">
                 <!-- Toggle Active -->
-                <button type="button" onclick="toggleTrangThai(${root.id})" title="${root.kichHoat ? 'Bấm để ẩn danh mục' : 'Bấm để kích hoạt'}"
+                <button type="button" onclick="toggleTrangThai(${Number(root.id) || 0})" title="${root.kichHoat ? 'Bấm để ẩn danh mục' : 'Bấm để kích hoạt'}"
                         class="p-2 rounded-lg border border-surface-container hover:bg-surface-container text-xs font-semibold cursor-pointer transition-all ${root.kichHoat ? 'text-status-success' : 'text-outline'}">
                   <span class="material-symbols-outlined text-[18px]">${root.kichHoat ? 'visibility' : 'visibility_off'}</span>
                 </button>
 
                 <!-- Add Sub-category -->
-                <button type="button" onclick="moModalThemDanhMuc(${root.id})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary text-xs font-bold hover:bg-primary transition-all cursor-pointer shadow-xs">
+                <button type="button" onclick="moModalThemDanhMuc(${Number(root.id) || 0})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary text-xs font-bold hover:bg-primary transition-all cursor-pointer shadow-xs">
                   <span class="material-symbols-outlined text-[16px]">add</span>
                   <span>Môn con</span>
                 </button>
 
                 <!-- Edit -->
-                <button type="button" onclick="moModalSuaDanhMuc(${root.id})" class="p-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface text-xs cursor-pointer transition-all" title="Chỉnh sửa">
+                <button type="button" onclick="moModalSuaDanhMuc(${Number(root.id) || 0})" class="p-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface text-xs cursor-pointer transition-all" title="Chỉnh sửa">
                   <span class="material-symbols-outlined text-[18px]">edit</span>
                 </button>
 
                 <!-- Delete -->
-                <button type="button" onclick="xacNhanXoaDanhMuc(${root.id}, '${root.tenDanhMuc}')" class="p-2 rounded-lg bg-error-container/40 hover:bg-error-container text-error text-xs cursor-pointer transition-all" title="Xóa">
+                <button type="button" data-id="${Number(root.id) || 0}" data-name="${escCat(root.tenDanhMuc)}" onclick="xacNhanXoaDanhMuc(Number(this.dataset.id), this.dataset.name)" class="p-2 rounded-lg bg-error-container/40 hover:bg-error-container text-error text-xs cursor-pointer transition-all" title="Xóa">
                   <span class="material-symbols-outlined text-[18px]">delete</span>
                 </button>
               </div>
             </div>
 
             <!-- Sub-categories List (Tree children) -->
-            <div id="group-content-${root.id}" class="divide-y divide-surface-container/30 bg-surface-card">
+            <div id="group-content-${Number(root.id) || 0}" class="divide-y divide-surface-container/30 bg-surface-card">
               ${hasChildren ? root.danhSachDanhMucCon.map(child => `
                 <div class="sub-category-row p-3 pl-8 sm:pl-12 hover:bg-surface-container-low/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                     data-name="${child.tenDanhMuc.toLowerCase()}" data-slug="${(child.duongDanSlug || '').toLowerCase()}" data-loai="${child.loaiDanhMuc}" data-status="${child.kichHoat ? 'ACTIVE' : 'INACTIVE'}">
+                     data-name="${escCat((child.tenDanhMuc || '').toLowerCase())}" data-slug="${escCat((child.duongDanSlug || '').toLowerCase())}" data-loai="${escCat(child.loaiDanhMuc)}" data-status="${child.kichHoat ? 'ACTIVE' : 'INACTIVE'}">
                   
                   <div class="flex items-center gap-3 min-w-0">
                     <!-- Tree Branch Indicator -->
                     <span class="text-outline-variant font-mono select-none text-xs">└─</span>
 
                     <div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary shrink-0 border border-surface-container/60">
-                      <span class="material-symbols-outlined text-[18px]">${child.linkIcon || 'menu_book'}</span>
+                      <span class="material-symbols-outlined text-[18px]">${escCat(child.linkIcon || 'menu_book')}</span>
                     </div>
 
                     <div class="flex flex-col min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-bold text-xs text-on-surface truncate">${child.tenDanhMuc}</span>
-                        <span class="font-mono text-[10px] text-outline">/${child.duongDanSlug || ''}</span>
+                        <span class="font-bold text-xs text-on-surface truncate">${escCat(child.tenDanhMuc)}</span>
+                        <span class="font-mono text-[10px] text-outline">/${escCat(child.duongDanSlug || '')}</span>
                         ${!child.kichHoat ? '<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-surface-container text-outline">Đang ẩn</span>' : ''}
                       </div>
                       <div class="flex items-center gap-2 text-[10px] text-on-surface-variant mt-0.5">
-                        <span>Thứ tự: <strong>${child.thuTuHienThi ?? 0}</strong></span>
+                        <span>Thứ tự: <strong>${Number(child.thuTuHienThi ?? 0)}</strong></span>
                         <span>•</span>
                         <span>${child.soKhoaHoc || 0} khóa học</span>
                         <span>•</span>
@@ -542,14 +543,14 @@
 
                   <!-- Sub Actions -->
                   <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
-                    <button type="button" onclick="toggleTrangThai(${child.id})" title="${child.kichHoat ? 'Bấm để ẩn' : 'Bấm để kích hoạt'}"
+                    <button type="button" onclick="toggleTrangThai(${Number(child.id) || 0})" title="${child.kichHoat ? 'Bấm để ẩn' : 'Bấm để kích hoạt'}"
                             class="p-1.5 rounded-lg border border-surface-container/60 hover:bg-surface-container text-xs cursor-pointer transition-all ${child.kichHoat ? 'text-status-success' : 'text-outline'}">
                       <span class="material-symbols-outlined text-[16px]">${child.kichHoat ? 'visibility' : 'visibility_off'}</span>
                     </button>
-                    <button type="button" onclick="moModalSuaDanhMuc(${child.id})" class="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant text-xs cursor-pointer transition-all" title="Sửa">
+                    <button type="button" onclick="moModalSuaDanhMuc(${Number(child.id) || 0})" class="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant text-xs cursor-pointer transition-all" title="Sửa">
                       <span class="material-symbols-outlined text-[16px]">edit</span>
                     </button>
-                    <button type="button" onclick="xacNhanXoaDanhMuc(${child.id}, '${child.tenDanhMuc}')" class="p-1.5 rounded-lg hover:bg-error-container text-error text-xs cursor-pointer transition-all" title="Xóa">
+                    <button type="button" data-id="${Number(child.id) || 0}" data-name="${escCat(child.tenDanhMuc)}" onclick="xacNhanXoaDanhMuc(Number(this.dataset.id), this.dataset.name)" class="p-1.5 rounded-lg hover:bg-error-container text-error text-xs cursor-pointer transition-all" title="Xóa">
                       <span class="material-symbols-outlined text-[16px]">delete</span>
                     </button>
                   </div>

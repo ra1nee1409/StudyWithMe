@@ -144,7 +144,7 @@
 
         <!-- Khám phá thêm gia sư -->
         <div class="pt-4 mt-4 border-t border-surface-container/40 space-y-1">
-          <a th:href="@{/#tim-gia-su}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-primary hover:bg-accent-cyan-subtle transition-all">
+          <a th:href="@{/gia-su}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-primary hover:bg-accent-cyan-subtle transition-all">
             <span class="material-symbols-outlined text-[20px]">person_search</span>
             <span>Tìm thêm gia sư</span>
           </a>
@@ -163,15 +163,14 @@
         <span>Đăng xuất</span>
       </button>
     </div>
+    <script th:inline="javascript">
+      function handleStudentLogout() {
+        localStorage.removeItem('studywithme_token');
+        localStorage.removeItem('studywithme_user');
+        document.cookie = "studywithme_token=; path=/; max-age=0";
+        window.location.href = '/login';
+      }
+    </script>
   </aside>
-
-  <script th:inline="javascript">
-    function handleStudentLogout() {
-      localStorage.removeItem('studywithme_token');
-      localStorage.removeItem('studywithme_user');
-      document.cookie = "studywithme_token=; path=/; max-age=0";
-      window.location.href = '/login';
-    }
-  </script>
 </body>
 </html>

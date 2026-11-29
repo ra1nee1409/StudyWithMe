@@ -30,6 +30,9 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.seed-sample-data:false}")
     private boolean seedSampleData;
 
+    @Value("${app.init-admin-password:Admin@123456}")
+    private String initAdminPassword;
+
     private final VaiTroRepository vaiTroRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
@@ -91,7 +94,7 @@ public class DataSeeder implements CommandLineRunner {
         if (!nguoiDungRepository.existsByEmail(adminEmail)) {
             NguoiDung admin = NguoiDung.builder()
                     .email(adminEmail)
-                    .matKhau(passwordEncoder.encode("Admin@123456"))
+                    .matKhau(passwordEncoder.encode(initAdminPassword))
                     .hoTen("Quản Trị Viên Hệ Thống")
                     .soDienThoai("0987654321")
                     .trangThai(TrangThaiNguoiDung.HOAT_DONG)
@@ -99,80 +102,7 @@ public class DataSeeder implements CommandLineRunner {
                     .build();
 
             nguoiDungRepository.save(admin);
-            logger.info(">>> Đã khởi tạo tài khoản Quản trị viên mặc định: {} / Admin@123456", adminEmail);
-        }
-
-        // 2.1 Khởi tạo tài khoản Admin admin@admin.com / 123456 theo yêu cầu
-        String adminCustomEmail = "admin@admin.com";
-        if (!nguoiDungRepository.existsByEmail(adminCustomEmail)) {
-            NguoiDung adminCustom = NguoiDung.builder()
-                    .email(adminCustomEmail)
-                    .matKhau(passwordEncoder.encode("123456"))
-                    .hoTen("Quản Trị Viên")
-                    .soDienThoai("0912345678")
-                    .trangThai(TrangThaiNguoiDung.HOAT_DONG)
-                    .danhSachVaiTro(new HashSet<>(Set.of(roleQuanTri)))
-                    .build();
-
-            nguoiDungRepository.save(adminCustom);
-            logger.info(">>> Đã khởi tạo tài khoản Quản trị viên: {} / 123456", adminCustomEmail);
-        } else {
-            nguoiDungRepository.findByEmail(adminCustomEmail).ifPresent(u -> {
-                u.setMatKhau(passwordEncoder.encode("123456"));
-                u.setHoTen("Quản Trị Viên");
-                u.setSoDienThoai("0912345678");
-                Set<VaiTro> vts = u.getDanhSachVaiTro() != null ? new HashSet<>(u.getDanhSachVaiTro()) : new HashSet<>();
-                vts.add(roleQuanTri);
-                u.setDanhSachVaiTro(vts);
-                u.setTrangThai(TrangThaiNguoiDung.HOAT_DONG);
-                nguoiDungRepository.save(u);
-            });
-        }
-
-        // 2.2 Khởi tạo tài khoản Giảng viên test: tutor@tutor.com / 123456
-        String tutorCustomEmail = "tutor@tutor.com";
-        NguoiDung tutorCustom = nguoiDungRepository.findByEmail(tutorCustomEmail).orElseGet(() -> {
-            NguoiDung u = NguoiDung.builder()
-                    .email(tutorCustomEmail)
-                    .matKhau(passwordEncoder.encode("123456"))
-                    .hoTen("Thầy Đặng Hoàng Nam (Giảng Viên Test)")
-                    .soDienThoai("0988776655")
-                    .anhDaiDien("https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&auto=format&fit=crop&q=80")
-                    .trangThai(TrangThaiNguoiDung.HOAT_DONG)
-                    .danhSachVaiTro(new HashSet<>(Set.of(roleGiangVien, roleHocVien)))
-                    .build();
-            return nguoiDungRepository.save(u);
-        });
-        tutorCustom.setMatKhau(passwordEncoder.encode("123456"));
-        tutorCustom.setTrangThai(TrangThaiNguoiDung.HOAT_DONG);
-        Set<VaiTro> tutorRoles = tutorCustom.getDanhSachVaiTro() != null ? new HashSet<>(tutorCustom.getDanhSachVaiTro()) : new HashSet<>();
-        tutorRoles.add(roleGiangVien);
-        tutorRoles.add(roleHocVien);
-        tutorCustom.setDanhSachVaiTro(tutorRoles);
-        nguoiDungRepository.save(tutorCustom);
-
-        if (hoSoGiangVienRepository.findByNguoiDungId(tutorCustom.getId()).isEmpty()) {
-            HoSoGiangVien hs = HoSoGiangVien.builder()
-                    .nguoiDung(tutorCustom)
-                    .tieuDeChuyenMon("Thạc Sĩ Sư Phạm - Giảng Viên Khóa Học Test")
-                    .gioiThieuBanThan("Tài khoản giảng viên chính thức dùng để kiểm thử hệ thống: Soạn khóa học, quản lý ca dạy, tương tác học viên và thực hiện lệnh rút tiền.")
-                    .linkVideoDayThu("https://www.youtube.com/embed/dQw4w9WgXcQ")
-                    .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
-                    .soDuVi(BigDecimal.valueOf(5000000))
-                    .tenNganHang("MB Bank (Quân Đội)")
-                    .soTaiKhoanNganHang("999988886666")
-                    .tenChuTaiKhoan("DANG HOANG NAM")
-                    .build();
-            hoSoGiangVienRepository.save(hs);
-            logger.info(">>> Đã khởi tạo hồ sơ Giảng viên test: {} / 123456", tutorCustomEmail);
-        } else {
-            hoSoGiangVienRepository.findByNguoiDungId(tutorCustom.getId()).ifPresent(hs -> {
-                hs.setTrangThaiDuyet(TrangThaiGiangVien.DA_DUYET);
-                if (hs.getSoDuVi() == null || hs.getSoDuVi().compareTo(BigDecimal.ZERO) == 0) {
-                    hs.setSoDuVi(BigDecimal.valueOf(5000000));
-                }
-                hoSoGiangVienRepository.save(hs);
-            });
+            logger.info(">>> Đã khởi tạo tài khoản Quản trị viên mặc định: {}", adminEmail);
         }
 
         // 3. Khởi tạo cây danh mục chuẩn (Tiểu học, THCS, THPT, Ngoại ngữ) nếu chưa có danh mục nào
@@ -187,6 +117,50 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         logger.info(">>> [DATA SEEDER] Đang nạp dữ liệu mẫu giả lập (app.seed-sample-data=true)...");
+
+        // 4.1 Tài khoản Admin/Tutor mẫu chỉ khởi tạo khi seedSampleData=true và không ghi đè mật khẩu/số dư hiện có
+        String adminCustomEmail = "admin@admin.com";
+        if (!nguoiDungRepository.existsByEmail(adminCustomEmail)) {
+            NguoiDung adminCustom = NguoiDung.builder()
+                    .email(adminCustomEmail)
+                    .matKhau(passwordEncoder.encode("123456"))
+                    .hoTen("Quản Trị Viên")
+                    .soDienThoai("0912345678")
+                    .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                    .danhSachVaiTro(new HashSet<>(Set.of(roleQuanTri)))
+                    .build();
+            nguoiDungRepository.save(adminCustom);
+            logger.info(">>> Đã khởi tạo tài khoản Quản trị viên mẫu: {}", adminCustomEmail);
+        }
+
+        String tutorCustomEmail = "tutor@tutor.com";
+        NguoiDung tutorCustom = nguoiDungRepository.findByEmail(tutorCustomEmail).orElseGet(() -> {
+            NguoiDung u = NguoiDung.builder()
+                    .email(tutorCustomEmail)
+                    .matKhau(passwordEncoder.encode("123456"))
+                    .hoTen("Thầy Đặng Hoàng Nam (Giảng Viên Test)")
+                    .soDienThoai("0988776655")
+                    .anhDaiDien("https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&auto=format&fit=crop&q=80")
+                    .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                    .danhSachVaiTro(new HashSet<>(Set.of(roleGiangVien, roleHocVien)))
+                    .build();
+            return nguoiDungRepository.save(u);
+        });
+        if (hoSoGiangVienRepository.findByNguoiDungId(tutorCustom.getId()).isEmpty()) {
+            HoSoGiangVien hs = HoSoGiangVien.builder()
+                    .nguoiDung(tutorCustom)
+                    .tieuDeChuyenMon("Thạc Sĩ Sư Phạm - Giảng Viên Khóa Học Test")
+                    .gioiThieuBanThan("Tài khoản giảng viên mẫu dùng để kiểm thử hệ thống.")
+                    .linkVideoDayThu("https://www.youtube.com/embed/dQw4w9WgXcQ")
+                    .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                    .soDuVi(BigDecimal.valueOf(5000000))
+                    .tenNganHang("MB Bank (Quân Đội)")
+                    .soTaiKhoanNganHang("999988886666")
+                    .tenChuTaiKhoan("DANG HOANG NAM")
+                    .build();
+            hoSoGiangVienRepository.save(hs);
+            logger.info(">>> Đã khởi tạo hồ sơ Giảng viên mẫu: {}", tutorCustomEmail);
+        }
 
         // 5. Khởi tạo tài khoản Giảng viên mẫu
         initGiangVienMau(roleGiangVien);
@@ -531,7 +505,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Giảng viên Hội đồng Anh với 6 năm kinh nghiệm, chuyên luyện Speaking & Writing band 7.0+ theo phương pháp phản xạ tự nhiên.",
                 "https://www.youtube.com/embed/dQw4w9WgXcQ",
                 TrangThaiGiangVien.DA_DUYET, null, roleGiangVien);
-        taoChungChiNeuChuaCo(hsMaiAnh, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.5 Overall (L9.0, R9.0, W8.0, S8.0)", "British Council", LocalDate.of(2023, 4, 15), "https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=800", TrangThaiXacThuc.DA_XAC_THUC);
+        taoChungChiNeuChuaCo(hsMaiAnh, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.5 Overall (L9.0, R9.0, W8.0, S8.0)", "British Council", LocalDate.of(2023, 4, 15), "/images/logo.png", TrangThaiXacThuc.DA_XAC_THUC);
 
         // 3. Thầy Vũ Minh Quân (Vật lý / KHTN) - ĐÃ DUYỆT
         taoGiangVienNeuChuaCo("minhquan@studywithme.vn", "Tutor@123456", "Thầy Vũ Minh Quân", "0977223344",
@@ -564,7 +538,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Chuyên luyện thi IELTS cấp tốc cho học sinh THPT chuẩn bị xét tuyển đại học. Tận tâm, lộ trình cá nhân hóa và phương pháp mở rộng từ vựng Collocation sinh động.",
                 "https://www.youtube.com/embed/dQw4w9WgXcQ",
                 TrangThaiGiangVien.CHO_DUYET, null, roleHocVien != null ? roleHocVien : roleGiangVien);
-        taoChungChiNeuChuaCo(hsThao, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.0 (L8.5, R8.5, W7.5, S7.5)", "IDP Education", LocalDate.of(2024, 2, 28), "https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=800", TrangThaiXacThuc.CHO_XAC_THUC);
+        taoChungChiNeuChuaCo(hsThao, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.0 (L8.5, R8.5, W7.5, S7.5)", "IDP Education", LocalDate.of(2024, 2, 28), "/images/logo.png", TrangThaiXacThuc.CHO_XAC_THUC);
 
         // 7. Ứng viên 3: Đặng Đức Việt - BỊ TỪ CHỐI (TU_CHOI)
         taoGiangVienNeuChuaCo("ducviet.math@studywithme.vn", "Tutor@123456", "Đặng Đức Việt", "0911223344",

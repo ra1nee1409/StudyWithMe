@@ -19,11 +19,14 @@ import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.ProfileService;
 import com.studywithme.service.StudentLearningService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,13 +56,21 @@ public class StudentWebController {
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
 
-    private Optional<NguoiDung> getUserByPrincipal(Principal principal) {
-        if (principal == null) return Optional.empty();
-        return nguoiDungRepository.findByEmail(principal.getName());
+    // Tái sử dụng currentUser đã nạp ở loadStudentCommonData để tránh truy vấn findByEmail lần 2 trên cùng request
+    private Optional<NguoiDung> resolveCurrentUser(Model model, Principal principal) {
+        Object attr = model.getAttribute("currentUser");
+        if (attr instanceof NguoiDung user) {
+            return Optional.of(user);
+        }
+        return principal != null ? nguoiDungRepository.findByEmail(principal.getName()) : Optional.empty();
     }
 
     @ModelAttribute
-    public void loadStudentCommonData(Model model, Principal principal) {
+    public void loadStudentCommonData(Model model, Principal principal, HttpServletRequest request) {
+        // Bỏ qua 5 truy vấn đếm sidebar trên các request POST (chỉ redirect, không render layout)
+        if (request != null && !"GET".equalsIgnoreCase(request.getMethod())) {
+            return;
+        }
         String studentName = "Học viên";
         String studentEmail = "";
         long soLopDangHoc = 0;
@@ -72,8 +83,8 @@ public class StudentWebController {
             Optional<NguoiDung> userOpt = nguoiDungRepository.findByEmail(principal.getName());
             if (userOpt.isPresent()) {
                 currentUser = userOpt.get();
-                studentName = (currentUser.getHoTen() != null && !currentUser.getHoTen().isBlank()) 
-                        ? currentUser.getHoTen() 
+                studentName = (currentUser.getHoTen() != null && !currentUser.getHoTen().isBlank())
+                        ? currentUser.getHoTen()
                         : currentUser.getEmail();
                 studentEmail = currentUser.getEmail();
                 soLopDangHoc = dangKyLopHocRepository.countByHocVienId(currentUser.getId());
@@ -97,53 +108,31 @@ public class StudentWebController {
 
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DangKyLopHoc> danhSachDangKy = userOpt
-                .map(user -> dangKyLopHocRepository.findByHocVienId(user.getId()))
-                .orElse(new ArrayList<>());
-        List<GhiDanhKhoaHoc> danhSachGhiDanh = userOpt
-                .map(user -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachDangKy", danhSachDangKy);
-        model.addAttribute("danhSachGhiDanh", danhSachGhiDanh);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachGhiDanh", userOpt.map(u -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(u.getId())).orElseGet(ArrayList::new));
         return "student/dashboard";
     }
 
     @GetMapping({"/khoa-hoc", "/courses"})
     public String courses(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<GhiDanhKhoaHoc> danhSachGhiDanh = userOpt
-                .map(user -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachGhiDanh", danhSachGhiDanh);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachGhiDanh", userOpt.map(u -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(u.getId())).orElseGet(ArrayList::new));
         return "student/courses";
     }
 
     @GetMapping({"/lop-hoc", "/classes"})
     public String classes(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DangKyLopHoc> danhSachDangKy = userOpt
-                .map(user -> dangKyLopHocRepository.findByHocVienId(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachDangKy", danhSachDangKy);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
         return "student/classes";
     }
 
     @GetMapping({"/lich-hoc", "/schedule"})
     public String schedule(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DangKyLopHoc> danhSachDangKy = userOpt
-                .map(user -> dangKyLopHocRepository.findByHocVienId(user.getId()))
-                .orElse(new ArrayList<>());
-        List<DatLich1k1Dto> danhSachCaHoc1k1 = userOpt
-                .map(user -> datLich1k1Service.layDanhSachCaHocCuaHocVien(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachDangKy", danhSachDangKy);
-        model.addAttribute("danhSachCaHoc1k1", danhSachCaHoc1k1);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/schedule";
     }
 
@@ -152,21 +141,22 @@ public class StudentWebController {
      */
     @GetMapping({"/ca-hoc", "/bookings"})
     public String caHoc1k1(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
         if (userOpt.isEmpty()) {
             return "redirect:/login";
         }
-        Long hocVienId = userOpt.get().getId();
-        List<DatLich1k1Dto> danhSachCaHoc = datLich1k1Service.layDanhSachCaHocCuaHocVien(hocVienId);
+        List<DatLich1k1Dto> danhSachCaHoc = datLich1k1Service.layDanhSachCaHocCuaHocVien(userOpt.get().getId());
 
-        long tongCaHoc = danhSachCaHoc.size();
-        long choXacNhan = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.CHO_XAC_NHAN).count();
-        long choThanhToan = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.CHO_THANH_TOAN).count();
-        long daKyQuy = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY || c.getTrangThai() == TrangThaiDatLich.DANG_DIEN_RA).count();
-        long hoanThanh = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.HOAN_THANH).count();
+        long choXacNhan = 0, choThanhToan = 0, daKyQuy = 0, hoanThanh = 0;
+        for (DatLich1k1Dto c : danhSachCaHoc) {
+            if (c.getTrangThai() == TrangThaiDatLich.CHO_XAC_NHAN) choXacNhan++;
+            else if (c.getTrangThai() == TrangThaiDatLich.CHO_THANH_TOAN) choThanhToan++;
+            else if (c.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY || c.getTrangThai() == TrangThaiDatLich.DANG_DIEN_RA) daKyQuy++;
+            else if (c.getTrangThai() == TrangThaiDatLich.HOAN_THANH) hoanThanh++;
+        }
 
         model.addAttribute("danhSachCaHoc", danhSachCaHoc);
-        model.addAttribute("tongCaHoc", tongCaHoc);
+        model.addAttribute("tongCaHoc", (long) danhSachCaHoc.size());
         model.addAttribute("choXacNhan", choXacNhan);
         model.addAttribute("choThanhToan", choThanhToan);
         model.addAttribute("daKyQuy", daKyQuy);
@@ -177,34 +167,22 @@ public class StudentWebController {
 
     @GetMapping({"/gia-su", "/tutors"})
     public String tutors(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DangKyLopHoc> danhSachDangKy = userOpt
-                .map(user -> dangKyLopHocRepository.findByHocVienId(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachDangKy", danhSachDangKy);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
         return "student/tutors";
     }
 
     @GetMapping({"/don-hang", "/orders"})
     public String orders(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DonHang> danhSachDonHang = userOpt
-                .map(user -> donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachDonHang", danhSachDonHang);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachDonHang", userOpt.map(u -> donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(u.getId())).orElseGet(ArrayList::new));
         return "student/orders";
     }
 
     @GetMapping({"/yeu-thich", "/wishlist"})
     public String wishlist(Model model, Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
-        List<DanhSachYeuThich> danhSachYeuThich = userOpt
-                .map(user -> danhSachYeuThichRepository.findByNguoiDungId(user.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachYeuThich", danhSachYeuThich);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        model.addAttribute("danhSachYeuThich", userOpt.map(u -> danhSachYeuThichRepository.findByNguoiDungId(u.getId())).orElseGet(ArrayList::new));
         return "student/wishlist";
     }
 
@@ -214,8 +192,13 @@ public class StudentWebController {
     }
 
     @PostMapping({"/ho-so/cap-nhat", "/profile/cap-nhat"})
-    public String capNhatHoSo(CapNhatHoSoRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String capNhatHoSo(@Valid CapNhatHoSoRequest request, BindingResult bindingResult, Principal principal, RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
+        if (bindingResult.hasErrors()) {
+            String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("errorMessage", err != null ? err : "Thông tin hồ sơ không hợp lệ.");
+            return "redirect:/student/profile";
+        }
         try {
             profileService.capNhatThongTin(principal.getName(), request);
             redirectAttributes.addFlashAttribute("message", "Cập nhật thông tin học viên thành công!");
@@ -226,8 +209,13 @@ public class StudentWebController {
     }
 
     @PostMapping({"/ho-so/doi-mat-khau", "/profile/doi-mat-khau"})
-    public String doiMatKhau(DoiMatKhauRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String doiMatKhau(@Valid DoiMatKhauRequest request, BindingResult bindingResult, Principal principal, RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
+        if (bindingResult.hasErrors()) {
+            String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("passwordErrorMessage", err != null ? err : "Thông tin mật khẩu không hợp lệ.");
+            return "redirect:/student/profile";
+        }
         try {
             profileService.doiMatKhau(principal.getName(), request);
             redirectAttributes.addFlashAttribute("passwordSuccessMessage", "Đổi mật khẩu thành công!");
@@ -245,7 +233,7 @@ public class StudentWebController {
                         @RequestParam(value = "lessonId", required = false) Long lessonId,
                         Model model,
                         Principal principal) {
-        Optional<NguoiDung> userOpt = getUserByPrincipal(principal);
+        Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
         if (userOpt.isEmpty()) {
             return "redirect:/login";
         }

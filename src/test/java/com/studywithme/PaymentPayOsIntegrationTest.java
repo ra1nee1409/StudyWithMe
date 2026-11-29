@@ -34,6 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,12 +45,14 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@TestPropertySource(properties = "app.payment.demo-enabled=true")
 @Transactional
 class PaymentPayOsIntegrationTest {
 
@@ -282,7 +285,8 @@ class PaymentPayOsIntegrationTest {
                 .orderCodePayos(orderCode)
                 .build());
 
-        mockMvc.perform(post("/api/payment/demo/kich-hoat/" + orderCode))
+        mockMvc.perform(post("/api/payment/demo/kich-hoat/" + orderCode)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.thanhCong").value(true))
                 .andExpect(jsonPath("$.duLieu.thanhCong").value(true));
@@ -389,7 +393,8 @@ class PaymentPayOsIntegrationTest {
                 .orderCodePayos(orderCode1k1)
                 .build());
 
-        mockMvc.perform(post("/api/payment/demo/kich-hoat/" + orderCode1k1))
+        mockMvc.perform(post("/api/payment/demo/kich-hoat/" + orderCode1k1)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.thanhCong").value(true))
                 .andExpect(jsonPath("$.duLieu.thanhCong").value(true));

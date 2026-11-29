@@ -66,7 +66,7 @@ public class TutorCaHocApiController {
     @PostMapping("/{id}/phan-hoi")
     public ResponseEntity<ApiResponse<DatLich1k1Dto>> phanHoiCaHoc(
             @PathVariable Long id,
-            @RequestBody XacNhanCaHocRequest request,
+            @Valid @RequestBody XacNhanCaHocRequest request,
             Principal principal) {
         HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
         DatLich1k1 entity = datLich1k1Service.giaSuPhanHoiCaHoc(gv.getId(), id, request);

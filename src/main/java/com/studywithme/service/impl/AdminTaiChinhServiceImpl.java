@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -46,27 +47,26 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Override
     @Transactional(readOnly = true)
     public ThongKeRutTienResponse layThongKeRutTien() {
-        List<YeuCauRutTien> all = yeuCauRutTienRepository.findAll();
-
         BigDecimal tongTienChoXuLy = BigDecimal.ZERO;
         long soLenhChoXuLy = 0;
         BigDecimal tongTienDaChuyen = BigDecimal.ZERO;
         long soLenhDaChuyen = 0;
         long soLenhTuChoi = 0;
+        long tongSoLenh = 0;
 
-        for (YeuCauRutTien yc : all) {
-            if (yc.getTrangThai() == TrangThaiRutTien.CHO_XU_LY) {
-                soLenhChoXuLy++;
-                if (yc.getSoTienRut() != null) {
-                    tongTienChoXuLy = tongTienChoXuLy.add(yc.getSoTienRut());
-                }
-            } else if (yc.getTrangThai() == TrangThaiRutTien.DA_CHUYEN_TIEN) {
-                soLenhDaChuyen++;
-                if (yc.getSoTienRut() != null) {
-                    tongTienDaChuyen = tongTienDaChuyen.add(yc.getSoTienRut());
-                }
-            } else if (yc.getTrangThai() == TrangThaiRutTien.TU_CHOI) {
-                soLenhTuChoi++;
+        for (Object[] row : yeuCauRutTienRepository.thongKeTheoTrangThai()) {
+            TrangThaiRutTien tt = (TrangThaiRutTien) row[0];
+            long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+            BigDecimal sum = row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO;
+            tongSoLenh += count;
+            if (tt == TrangThaiRutTien.CHO_XU_LY) {
+                soLenhChoXuLy = count;
+                tongTienChoXuLy = sum;
+            } else if (tt == TrangThaiRutTien.DA_CHUYEN_TIEN) {
+                soLenhDaChuyen = count;
+                tongTienDaChuyen = sum;
+            } else if (tt == TrangThaiRutTien.TU_CHOI) {
+                soLenhTuChoi = count;
             }
         }
 
@@ -76,7 +76,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
                 .tongTienDaChuyen(tongTienDaChuyen)
                 .soLenhDaChuyen(soLenhDaChuyen)
                 .soLenhTuChoi(soLenhTuChoi)
-                .tongSoLenh((long) all.size())
+                .tongSoLenh(tongSoLenh)
                 .build();
     }
 
@@ -91,7 +91,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Override
     @Transactional
     public YeuCauRutTienResponse xacNhanChuyenTien(Long id, String ghiChuAdmin) {
-        YeuCauRutTien yc = yeuCauRutTienRepository.findById(id)
+        YeuCauRutTien yc = yeuCauRutTienRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu rút tiền với mã ID: " + id));
 
         if (yc.getTrangThai() != TrangThaiRutTien.CHO_XU_LY) {
@@ -100,21 +100,23 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
 
         yc.setTrangThai(TrangThaiRutTien.DA_CHUYEN_TIEN);
         yc.setNgayXuLy(LocalDateTime.now());
-        yc.setGhiChuAdmin(ghiChuAdmin != null && !ghiChuAdmin.isBlank() ? ghiChuAdmin : "Đã hoàn tất chuyển khoản thành công.");
+        yc.setGhiChuAdmin(
+                ghiChuAdmin != null && !ghiChuAdmin.isBlank() ? ghiChuAdmin : "Đã hoàn tất chuyển khoản thành công.");
         yc = yeuCauRutTienRepository.save(yc);
 
-        // Ghi nhận sổ cái ví tiền (Ledger)
+        // Ghi nhận sổ cái ví tiền (Ledger - số âm cho giao dịch rút tiền ra)
         HoSoGiangVien gv = yc.getGiangVien();
-        if (gv != null) {
+        if (gv != null && yc.getSoTienRut() != null) {
             BigDecimal soDuHienTai = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
             LichSuViTien lichSu = LichSuViTien.builder()
                     .giangVien(gv)
-                    .soTienBienDong(yc.getSoTienRut())
+                    .soTienBienDong(yc.getSoTienRut().negate())
                     .soDuTruoc(soDuHienTai)
                     .soDuSau(soDuHienTai) // Số dư đã bị giữ từ khi tạo lệnh rút
                     .loaiGiaoDich(LoaiGiaoDichVi.RUT_TIEN_VE_NGAN_HANG)
                     .maThamChieu(yc.getId())
-                    .moTaGiaoDich("Giải ngân thành công lệnh rút tiền #" + yc.getId() + " về tài khoản " + yc.getTenNganHang() + " - " + yc.getSoTaiKhoan())
+                    .moTaGiaoDich("Giải ngân thành công lệnh rút tiền #" + yc.getId() + " về tài khoản "
+                            + yc.getTenNganHang() + " - " + yc.getSoTaiKhoan())
                     .build();
             lichSuViTienRepository.save(lichSu);
         }
@@ -125,35 +127,42 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Override
     @Transactional
     public YeuCauRutTienResponse tuChoiRutTien(Long id, String lyDoTuChoi) {
-        YeuCauRutTien yc = yeuCauRutTienRepository.findById(id)
+        if (lyDoTuChoi == null || lyDoTuChoi.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập lý do từ chối yêu cầu rút tiền.");
+        }
+        YeuCauRutTien yc = yeuCauRutTienRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu rút tiền với mã ID: " + id));
 
         if (yc.getTrangThai() != TrangThaiRutTien.CHO_XU_LY) {
             throw new IllegalStateException("Lệnh rút tiền này đã được xử lý trước đó, không thể từ chối lại.");
         }
 
-        HoSoGiangVien gv = yc.getGiangVien();
-        BigDecimal soDuHienTai = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
-        BigDecimal soTienHoan = yc.getSoTienRut();
-        BigDecimal soDuMoi = soDuHienTai.add(soTienHoan);
+        HoSoGiangVien gvRef = yc.getGiangVien();
+        BigDecimal soTienHoan = yc.getSoTienRut() != null ? yc.getSoTienRut() : BigDecimal.ZERO;
+        if (gvRef != null && soTienHoan.compareTo(BigDecimal.ZERO) > 0) {
+            HoSoGiangVien gv = hoSoGiangVienRepository.findByIdForUpdate(gvRef.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ giảng viên."));
+            BigDecimal soDuHienTai = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
+            BigDecimal soDuMoi = soDuHienTai.add(soTienHoan);
 
-        gv.setSoDuVi(soDuMoi);
-        hoSoGiangVienRepository.save(gv);
+            gv.setSoDuVi(soDuMoi);
+            hoSoGiangVienRepository.save(gv);
 
-        LichSuViTien ls = LichSuViTien.builder()
-                .giangVien(gv)
-                .soTienBienDong(soTienHoan)
-                .soDuTruoc(soDuHienTai)
-                .soDuSau(soDuMoi)
-                .loaiGiaoDich(LoaiGiaoDichVi.HOAN_TIEN)
-                .maThamChieu(yc.getId())
-                .moTaGiaoDich("Hoàn tiền yêu cầu rút #" + yc.getId() + " bị từ chối: " + lyDoTuChoi)
-                .build();
-        lichSuViTienRepository.save(ls);
+            LichSuViTien ls = LichSuViTien.builder()
+                    .giangVien(gv)
+                    .soTienBienDong(soTienHoan)
+                    .soDuTruoc(soDuHienTai)
+                    .soDuSau(soDuMoi)
+                    .loaiGiaoDich(LoaiGiaoDichVi.HOAN_TIEN)
+                    .maThamChieu(yc.getId())
+                    .moTaGiaoDich("Hoàn tiền yêu cầu rút #" + yc.getId() + " bị từ chối: " + lyDoTuChoi.trim())
+                    .build();
+            lichSuViTienRepository.save(ls);
+        }
 
         yc.setTrangThai(TrangThaiRutTien.TU_CHOI);
         yc.setNgayXuLy(LocalDateTime.now());
-        yc.setGhiChuAdmin(lyDoTuChoi);
+        yc.setGhiChuAdmin(lyDoTuChoi.trim());
         yc = yeuCauRutTienRepository.save(yc);
 
         return mapToResponse(yc);
@@ -162,31 +171,19 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Override
     @Transactional(readOnly = true)
     public ThongKeDongTienResponse layThongKeDongTien() {
-        // 1. Tổng tiền vào từ các đơn hàng đã thanh toán
-        List<DonHang> allOrders = donHangRepository.findAll();
-        BigDecimal tongTienVao = BigDecimal.ZERO;
-        long soDonHangThanhCong = 0;
-
-        for (DonHang dh : allOrders) {
-            if (dh.getTrangThaiThanhToan() == TrangThaiThanhToan.DA_THANH_TOAN) {
-                soDonHangThanhCong++;
-                if (dh.getTongTienThanhToan() != null) {
-                    tongTienVao = tongTienVao.add(dh.getTongTienThanhToan());
-                }
-            }
-        }
+        // 1. Tổng tiền vào từ các đơn hàng đã thanh toán (SQL aggregate, không tải toàn bảng)
+        BigDecimal tongTienVao = donHangRepository.sumTongDoanhThu(TrangThaiThanhToan.DA_THANH_TOAN);
+        if (tongTienVao == null) tongTienVao = BigDecimal.ZERO;
+        long soDonHangThanhCong = donHangRepository.countByTrangThaiThanhToan(TrangThaiThanhToan.DA_THANH_TOAN);
 
         // 2. Tổng tiền ra từ các lệnh rút tiền đã chuyển khoản
-        List<YeuCauRutTien> allPayouts = yeuCauRutTienRepository.findAll();
         BigDecimal tongTienRa = BigDecimal.ZERO;
         long soLenhRutThanhCong = 0;
-
-        for (YeuCauRutTien yc : allPayouts) {
-            if (yc.getTrangThai() == TrangThaiRutTien.DA_CHUYEN_TIEN) {
-                soLenhRutThanhCong++;
-                if (yc.getSoTienRut() != null) {
-                    tongTienRa = tongTienRa.add(yc.getSoTienRut());
-                }
+        for (Object[] row : yeuCauRutTienRepository.thongKeTheoTrangThai()) {
+            if (row[0] == TrangThaiRutTien.DA_CHUYEN_TIEN) {
+                soLenhRutThanhCong = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+                tongTienRa = row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO;
+                break;
             }
         }
 
@@ -195,13 +192,8 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
         BigDecimal loiNhuanSan = tongTienVao.multiply(heSoSan);
 
         // 4. Tổng số dư ví hiện có của các giảng viên
-        List<HoSoGiangVien> allTutors = hoSoGiangVienRepository.findAll();
-        BigDecimal tongSoDuViGiangVien = BigDecimal.ZERO;
-        for (HoSoGiangVien gv : allTutors) {
-            if (gv.getSoDuVi() != null) {
-                tongSoDuViGiangVien = tongSoDuViGiangVien.add(gv.getSoDuVi());
-            }
-        }
+        BigDecimal tongSoDuViGiangVien = hoSoGiangVienRepository.sumTongSoDuVi();
+        if (tongSoDuViGiangVien == null) tongSoDuViGiangVien = BigDecimal.ZERO;
 
         return ThongKeDongTienResponse.builder()
                 .tongTienVao(tongTienVao)
@@ -218,97 +210,131 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Transactional(readOnly = true)
     public List<DongTienGiaoDichDto> layDanhSachDongTien(String loaiFilter, String phanLoaiFilter, String keyword) {
         List<DongTienGiaoDichDto> danhSach = new ArrayList<>();
+        boolean includeOrders = loaiFilter == null || loaiFilter.isBlank()
+                || loaiFilter.equalsIgnoreCase("TAT_CA") || loaiFilter.equalsIgnoreCase("TIEN_VAO");
+        boolean includePayouts = loaiFilter == null || loaiFilter.isBlank()
+                || loaiFilter.equalsIgnoreCase("TAT_CA") || loaiFilter.equalsIgnoreCase("TIEN_RA");
 
-        Map<Long, String> tenKhoaHocMap = new HashMap<>();
-        khoaHocRepository.findAll().forEach(kh -> tenKhoaHocMap.put(kh.getId(), kh.getTieuDe()));
-
-        Map<Long, String> tenLopHocMap = new HashMap<>();
-        lopHocTrucTuyenRepository.findAll().forEach(lop -> tenLopHocMap.put(lop.getId(), lop.getTieuDeLop()));
-
-        BigDecimal heSoSan = cauHinhHeThongService.layHeSoHoaHongSan();
-        BigDecimal heSoGv = cauHinhHeThongService.layHeSoGiangVienNhan();
-        BigDecimal tyLeSan = cauHinhHeThongService.layTyLeHoaHongSan();
-        BigDecimal tyLeGv = BigDecimal.valueOf(100).subtract(tyLeSan);
-
-        // 1. Thu thập TIỀN VÀO từ Đơn Hàng (Orders)
-        List<DonHang> allOrders = donHangRepository.findAllByOrderByNgayTaoDonDesc();
-        for (DonHang dh : allOrders) {
-            String tenSp = "Đăng ký học trực tuyến";
-            String phanLoai = "KHOA_HOC";
-
-            if (dh.getDanhSachChiTiet() != null && !dh.getDanhSachChiTiet().isEmpty()) {
-                ChiTietDonHang firstItem = dh.getDanhSachChiTiet().get(0);
-                if (firstItem.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
-                    phanLoai = "KHOA_HOC";
-                    tenSp = tenKhoaHocMap.getOrDefault(firstItem.getSanPhamId(), "Khóa học video #" + firstItem.getSanPhamId());
-                } else {
-                    phanLoai = "GIA_SU";
-                    tenSp = tenLopHocMap.getOrDefault(firstItem.getSanPhamId(), "Lớp học gia sư #" + firstItem.getSanPhamId());
-                }
-                if (dh.getDanhSachChiTiet().size() > 1) {
-                    tenSp += " (+" + (dh.getDanhSachChiTiet().size() - 1) + " sản phẩm khác)";
+        // 1. Thu thập TIỀN VÀO từ Đơn Hàng (chỉ tải tên các khóa học/lớp học thực sự có trong đơn hàng)
+        if (includeOrders) {
+            List<DonHang> allOrders = donHangRepository.findAllByOrderByNgayTaoDonDesc();
+            Set<Long> courseIds = new HashSet<>();
+            Set<Long> classIds = new HashSet<>();
+            for (DonHang dh : allOrders) {
+                if (dh.getDanhSachChiTiet() != null && !dh.getDanhSachChiTiet().isEmpty()) {
+                    ChiTietDonHang firstItem = dh.getDanhSachChiTiet().get(0);
+                    if (firstItem.getSanPhamId() != null) {
+                        if (firstItem.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
+                            courseIds.add(firstItem.getSanPhamId());
+                        } else {
+                            classIds.add(firstItem.getSanPhamId());
+                        }
+                    }
                 }
             }
 
-            BigDecimal tongTien = dh.getTongTienThanhToan() != null ? dh.getTongTienThanhToan() : BigDecimal.ZERO;
-            BigDecimal phiSan = tongTien.multiply(heSoSan);
-            BigDecimal tienGiangVien = tongTien.multiply(heSoGv);
+            Map<Long, String> tenKhoaHocMap = new HashMap<>();
+            if (!courseIds.isEmpty()) {
+                for (Object[] row : khoaHocRepository.findIdAndTieuDeByIdIn(courseIds)) {
+                    tenKhoaHocMap.put(((Number) row[0]).longValue(), (String) row[1]);
+                }
+            }
+            Map<Long, String> tenLopHocMap = new HashMap<>();
+            if (!classIds.isEmpty()) {
+                for (Object[] row : lopHocTrucTuyenRepository.findIdAndTieuDeByIdIn(classIds)) {
+                    tenLopHocMap.put(((Number) row[0]).longValue(), (String) row[1]);
+                }
+            }
 
-            DongTienGiaoDichDto dto = DongTienGiaoDichDto.builder()
-                    .maGiaoDich(dh.getMaDonHang())
-                    .loaiDongTien("TIEN_VAO")
-                    .phanLoaiDichVu(phanLoai)
-                    .tenDichVu(tenSp)
-                    .nguoiThucHien(dh.getNguoiDung() != null ? dh.getNguoiDung().getHoTen() : "Khách vãng lai")
-                    .emailNguoiThucHien(dh.getNguoiDung() != null ? dh.getNguoiDung().getEmail() : "N/A")
-                    .vaiTro("HOC_VIEN")
-                    .tongTien(tongTien)
-                    .phiSan(phiSan)
-                    .tienGiangVien(tienGiangVien)
-                    .phuongThuc(dh.getPhuongThucThanhToan() != null ? dh.getPhuongThucThanhToan().name() : "PAYOS")
-                    .trangThai(dh.getTrangThaiThanhToan() != null ? dh.getTrangThaiThanhToan().name() : "CHO_THANH_TOAN")
-                    .thoiGian(dh.getNgayThanhToan() != null ? dh.getNgayThanhToan() : dh.getNgayTaoDon())
-                    .moTa("Học viên nộp tiền mua " + (phanLoai.equals("KHOA_HOC") ? "khóa học" : "lớp gia sư") + " (Sàn nhận " + tyLeSan + "%, GV nhận " + tyLeGv + "%)")
-                    .build();
+            BigDecimal tyLeSan = cauHinhHeThongService.layTyLeHoaHongSan();
+            BigDecimal heSoSan = tyLeSan.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+            BigDecimal heSoGv = BigDecimal.ONE.subtract(heSoSan);
+            BigDecimal tyLeGv = BigDecimal.valueOf(100).subtract(tyLeSan);
 
-            danhSach.add(dto);
+            for (DonHang dh : allOrders) {
+                String tenSp = "Đăng ký học trực tuyến";
+                String phanLoai = "KHOA_HOC";
+
+                if (dh.getDanhSachChiTiet() != null && !dh.getDanhSachChiTiet().isEmpty()) {
+                    ChiTietDonHang firstItem = dh.getDanhSachChiTiet().get(0);
+                    if (firstItem.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
+                        phanLoai = "KHOA_HOC";
+                        tenSp = tenKhoaHocMap.getOrDefault(firstItem.getSanPhamId(), "Khóa học video #" + firstItem.getSanPhamId());
+                    } else {
+                        phanLoai = "GIA_SU";
+                        tenSp = tenLopHocMap.getOrDefault(firstItem.getSanPhamId(), "Lớp học gia sư #" + firstItem.getSanPhamId());
+                    }
+                    if (dh.getDanhSachChiTiet().size() > 1) {
+                        tenSp += " (+" + (dh.getDanhSachChiTiet().size() - 1) + " sản phẩm khác)";
+                    }
+                }
+
+                BigDecimal tongTien = dh.getTongTienThanhToan() != null ? dh.getTongTienThanhToan() : BigDecimal.ZERO;
+                boolean daThanhToan = dh.getTrangThaiThanhToan() == TrangThaiThanhToan.DA_THANH_TOAN;
+                BigDecimal phiSan = daThanhToan ? tongTien.multiply(heSoSan) : BigDecimal.ZERO;
+                BigDecimal tienGiangVien = daThanhToan ? tongTien.multiply(heSoGv) : BigDecimal.ZERO;
+
+                DongTienGiaoDichDto dto = DongTienGiaoDichDto.builder()
+                        .maGiaoDich(dh.getMaDonHang())
+                        .loaiDongTien("TIEN_VAO")
+                        .phanLoaiDichVu(phanLoai)
+                        .tenDichVu(tenSp)
+                        .nguoiThucHien(dh.getNguoiDung() != null ? dh.getNguoiDung().getHoTen() : "Khách vãng lai")
+                        .emailNguoiThucHien(dh.getNguoiDung() != null ? dh.getNguoiDung().getEmail() : "N/A")
+                        .vaiTro("HOC_VIEN")
+                        .tongTien(tongTien)
+                        .phiSan(phiSan)
+                        .tienGiangVien(tienGiangVien)
+                        .phuongThuc(dh.getPhuongThucThanhToan() != null ? dh.getPhuongThucThanhToan().name() : "PAYOS")
+                        .trangThai(dh.getTrangThaiThanhToan() != null ? dh.getTrangThaiThanhToan().name() : "CHO_THANH_TOAN")
+                        .thoiGian(dh.getNgayThanhToan() != null ? dh.getNgayThanhToan() : dh.getNgayTaoDon())
+                        .moTa("Học viên nộp tiền mua " + (phanLoai.equals("KHOA_HOC") ? "khóa học" : "lớp gia sư") + " (Sàn nhận " + tyLeSan + "%, GV nhận " + tyLeGv + "%)")
+                        .build();
+
+                danhSach.add(dto);
+            }
         }
 
         // 2. Thu thập TIỀN RA từ Yêu Cầu Rút Tiền của Giảng viên (Payouts)
-        List<YeuCauRutTien> allPayouts = yeuCauRutTienRepository.findAllByOrderByNgayTaoDesc();
-        for (YeuCauRutTien yc : allPayouts) {
-            String tenGv = (yc.getGiangVien() != null && yc.getGiangVien().getNguoiDung() != null)
-                    ? yc.getGiangVien().getNguoiDung().getHoTen() : "Giảng viên #" + (yc.getGiangVien() != null ? yc.getGiangVien().getId() : "");
-            String emailGv = (yc.getGiangVien() != null && yc.getGiangVien().getNguoiDung() != null)
-                    ? yc.getGiangVien().getNguoiDung().getEmail() : "N/A";
+        if (includePayouts) {
+            List<YeuCauRutTien> allPayouts = yeuCauRutTienRepository.findAllByOrderByNgayTaoDesc();
+            for (YeuCauRutTien yc : allPayouts) {
+                String tenGv = (yc.getGiangVien() != null && yc.getGiangVien().getNguoiDung() != null)
+                        ? yc.getGiangVien().getNguoiDung().getHoTen() : "Giảng viên #" + (yc.getGiangVien() != null ? yc.getGiangVien().getId() : "");
+                String emailGv = (yc.getGiangVien() != null && yc.getGiangVien().getNguoiDung() != null)
+                        ? yc.getGiangVien().getNguoiDung().getEmail() : "N/A";
 
-            BigDecimal soTien = yc.getSoTienRut() != null ? yc.getSoTienRut() : BigDecimal.ZERO;
+                BigDecimal soTien = yc.getSoTienRut() != null ? yc.getSoTienRut() : BigDecimal.ZERO;
 
-            DongTienGiaoDichDto dto = DongTienGiaoDichDto.builder()
-                    .maGiaoDich("RUT-" + yc.getId())
-                    .loaiDongTien("TIEN_RA")
-                    .phanLoaiDichVu("RUT_TIEN")
-                    .tenDichVu("Rút tiền về " + (yc.getTenNganHang() != null ? yc.getTenNganHang() : "Ngân hàng") + " (" + yc.getSoTaiKhoan() + ")")
-                    .nguoiThucHien(tenGv)
-                    .emailNguoiThucHien(emailGv)
-                    .vaiTro("GIANG_VIEN")
-                    .tongTien(soTien)
-                    .phiSan(BigDecimal.ZERO)
-                    .tienGiangVien(soTien)
-                    .phuongThuc("CHUYEN_KHOAN_NGAN_HANG")
-                    .trangThai(yc.getTrangThai() != null ? yc.getTrangThai().name() : "CHO_XU_LY")
-                    .thoiGian(yc.getNgayXuLy() != null ? yc.getNgayXuLy() : yc.getNgayTao())
-                    .moTa("Giải ngân thu nhập về tài khoản: " + yc.getTenChuTaiKhoan() + " - " + yc.getTenNganHang())
-                    .build();
+                DongTienGiaoDichDto dto = DongTienGiaoDichDto.builder()
+                        .maGiaoDich("RUT-" + yc.getId())
+                        .loaiDongTien("TIEN_RA")
+                        .phanLoaiDichVu("RUT_TIEN")
+                        .tenDichVu("Rút tiền về " + (yc.getTenNganHang() != null ? yc.getTenNganHang() : "Ngân hàng") + " (" + yc.getSoTaiKhoan() + ")")
+                        .nguoiThucHien(tenGv)
+                        .emailNguoiThucHien(emailGv)
+                        .vaiTro("GIANG_VIEN")
+                        .tongTien(soTien)
+                        .phiSan(BigDecimal.ZERO)
+                        .tienGiangVien(soTien)
+                        .phuongThuc("CHUYEN_KHOAN_NGAN_HANG")
+                        .trangThai(yc.getTrangThai() != null ? yc.getTrangThai().name() : "CHO_XU_LY")
+                        .thoiGian(yc.getNgayXuLy() != null ? yc.getNgayXuLy() : yc.getNgayTao())
+                        .moTa("Giải ngân thu nhập về tài khoản: " + yc.getTenChuTaiKhoan() + " - " + yc.getTenNganHang())
+                        .build();
 
-            danhSach.add(dto);
+                danhSach.add(dto);
+            }
         }
 
         // 3. Sắp xếp thứ tự thời gian mới nhất lên đầu
         danhSach.sort((a, b) -> {
-            if (a.getThoiGian() == null && b.getThoiGian() == null) return 0;
-            if (a.getThoiGian() == null) return 1;
-            if (b.getThoiGian() == null) return -1;
+            if (a.getThoiGian() == null && b.getThoiGian() == null)
+                return 0;
+            if (a.getThoiGian() == null)
+                return 1;
+            if (b.getThoiGian() == null)
+                return -1;
             return b.getThoiGian().compareTo(a.getThoiGian());
         });
 
@@ -316,19 +342,26 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
         return danhSach.stream()
                 .filter(item -> {
                     if (loaiFilter != null && !loaiFilter.isBlank() && !loaiFilter.equalsIgnoreCase("TAT_CA")) {
-                        if (!item.getLoaiDongTien().equalsIgnoreCase(loaiFilter)) return false;
+                        if (!item.getLoaiDongTien().equalsIgnoreCase(loaiFilter))
+                            return false;
                     }
 
-                    if (phanLoaiFilter != null && !phanLoaiFilter.isBlank() && !phanLoaiFilter.equalsIgnoreCase("TAT_CA")) {
-                        if (!item.getPhanLoaiDichVu().equalsIgnoreCase(phanLoaiFilter)) return false;
+                    if (phanLoaiFilter != null && !phanLoaiFilter.isBlank()
+                            && !phanLoaiFilter.equalsIgnoreCase("TAT_CA")) {
+                        if (!item.getPhanLoaiDichVu().equalsIgnoreCase(phanLoaiFilter))
+                            return false;
                     }
 
                     if (keyword != null && !keyword.isBlank()) {
                         String kw = keyword.toLowerCase().trim();
-                        boolean matchMa = item.getMaGiaoDich() != null && item.getMaGiaoDich().toLowerCase().contains(kw);
-                        boolean matchTen = item.getNguoiThucHien() != null && item.getNguoiThucHien().toLowerCase().contains(kw);
-                        boolean matchEmail = item.getEmailNguoiThucHien() != null && item.getEmailNguoiThucHien().toLowerCase().contains(kw);
-                        boolean matchDichVu = item.getTenDichVu() != null && item.getTenDichVu().toLowerCase().contains(kw);
+                        boolean matchMa = item.getMaGiaoDich() != null
+                                && item.getMaGiaoDich().toLowerCase().contains(kw);
+                        boolean matchTen = item.getNguoiThucHien() != null
+                                && item.getNguoiThucHien().toLowerCase().contains(kw);
+                        boolean matchEmail = item.getEmailNguoiThucHien() != null
+                                && item.getEmailNguoiThucHien().toLowerCase().contains(kw);
+                        boolean matchDichVu = item.getTenDichVu() != null
+                                && item.getTenDichVu().toLowerCase().contains(kw);
                         return matchMa || matchTen || matchEmail || matchDichVu;
                     }
 

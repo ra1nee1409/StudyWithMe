@@ -176,7 +176,7 @@
         return;
       }
 
-      fetch('/api/payment/demo/kich-hoat/' + orderCode, {
+      fetch('/api/payment/demo/kich-hoat/' + encodeURIComponent(orderCode), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       })

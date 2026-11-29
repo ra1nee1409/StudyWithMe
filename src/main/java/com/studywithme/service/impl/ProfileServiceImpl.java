@@ -29,7 +29,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Email xác thực không hợp lệ.");
         }
-        return nguoiDungRepository.findByEmail(email)
+        return nguoiDungRepository.findByEmailIgnoreCase(email.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin tài khoản với email: " + email));
     }
 
@@ -43,10 +43,18 @@ public class ProfileServiceImpl implements ProfileService {
             user.setHoTen(request.getHoTen().trim());
         }
         if (request.getSoDienThoai() != null) {
-            user.setSoDienThoai(request.getSoDienThoai().trim());
+            String sdt = request.getSoDienThoai().trim();
+            if (sdt.length() > 15) {
+                throw new IllegalArgumentException("Số điện thoại không được vượt quá 15 ký tự.");
+            }
+            user.setSoDienThoai(sdt);
         }
         if (request.getAnhDaiDien() != null && !request.getAnhDaiDien().isBlank()) {
-            user.setAnhDaiDien(request.getAnhDaiDien().trim());
+            String avatar = request.getAnhDaiDien().trim();
+            if (!avatar.matches("^(https?://|/(?!/)).+") || avatar.contains("..")) {
+                throw new IllegalArgumentException("Đường dẫn ảnh đại diện không hợp lệ.");
+            }
+            user.setAnhDaiDien(avatar);
         }
         user = nguoiDungRepository.save(user);
 
@@ -68,6 +76,15 @@ public class ProfileServiceImpl implements ProfileService {
     @Override
     @Transactional
     public void doiMatKhau(String email, DoiMatKhauRequest request) {
+        if (request == null || request.getMatKhauHienTai() == null || request.getMatKhauHienTai().isBlank()
+                || request.getMatKhauMoi() == null || request.getMatKhauMoi().isBlank()
+                || request.getXacNhanMatKhau() == null || request.getXacNhanMatKhau().isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu.");
+        }
+        if (request.getMatKhauMoi().length() < 6 || request.getMatKhauMoi().length() > 72) {
+            throw new IllegalArgumentException("Mật khẩu mới phải từ 6 đến 72 ký tự.");
+        }
+
         NguoiDung user = layThongTinNguoiDung(email);
 
         // 1. Xác thực mật khẩu cũ

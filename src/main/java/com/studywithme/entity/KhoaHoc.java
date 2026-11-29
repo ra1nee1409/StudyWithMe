@@ -9,6 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -89,6 +90,7 @@ public class KhoaHoc {
 
     @OneToMany(mappedBy = "khoaHoc", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("thuTuSapXep ASC")
+    @BatchSize(size = 20)
     @Builder.Default
     private List<ChuongHoc> danhSachChuongHoc = new ArrayList<>();
 

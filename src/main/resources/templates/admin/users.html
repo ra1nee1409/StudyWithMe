@@ -149,8 +149,8 @@
                 <td class="py-3.5 px-4">
                   <div class="flex items-center gap-1 flex-wrap user-role">
                     <span th:each="vt : ${user.danhSachVaiTro}"
-                          th:text="${vt.tenVaiTro == 'ROLE_QUAN_TRI' ? 'Quản trị viên' : (vt.tenVaiTro == 'ROLE_GIANG_VIEN' ? 'Gia sư' : 'Học viên')}"
-                          th:classappend="${vt.tenVaiTro == 'ROLE_QUAN_TRI'} ? 'bg-secondary-fixed/40 text-secondary border border-secondary/30' : (${vt.tenVaiTro == 'ROLE_GIANG_VIEN'} ? 'bg-accent-coral-subtle text-tertiary border border-tertiary/30' : 'bg-surface-container text-on-surface-variant')"
+                          th:text="${vt.tenVaiTro != null && vt.tenVaiTro.name() == 'ROLE_QUAN_TRI' ? 'Quản trị viên' : (vt.tenVaiTro != null && vt.tenVaiTro.name() == 'ROLE_GIANG_VIEN' ? 'Gia sư' : 'Học viên')}"
+                          th:classappend="${vt.tenVaiTro != null && vt.tenVaiTro.name() == 'ROLE_QUAN_TRI'} ? 'bg-secondary-fixed/40 text-secondary border border-secondary/30' : (${vt.tenVaiTro != null && vt.tenVaiTro.name() == 'ROLE_GIANG_VIEN'} ? 'bg-accent-coral-subtle text-tertiary border border-tertiary/30' : 'bg-surface-container text-on-surface-variant')"
                           class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
                     </span>
                   </div>

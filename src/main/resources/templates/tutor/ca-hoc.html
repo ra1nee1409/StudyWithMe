@@ -90,11 +90,11 @@
 
           <!-- Filter Pills -->
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onclick="filterStatus('ALL')" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-tertiary-container text-white">Tất cả</button>
-            <button type="button" onclick="filterStatus('CHO_XAC_NHAN')" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Chờ duyệt</button>
-            <button type="button" onclick="filterStatus('DA_THANH_TOAN_KY_QUY')" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Đã ký quỹ</button>
-            <button type="button" onclick="filterStatus('HOAN_THANH')" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Hoàn thành</button>
-            <button type="button" onclick="filterStatus('DA_HUY')" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Đã hủy</button>
+            <button type="button" onclick="filterStatus('ALL', this)" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-tertiary-container text-white">Tất cả</button>
+            <button type="button" onclick="filterStatus('CHO_XAC_NHAN', this)" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Chờ duyệt</button>
+            <button type="button" onclick="filterStatus('DA_THANH_TOAN_KY_QUY', this)" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Đã ký quỹ</button>
+            <button type="button" onclick="filterStatus('HOAN_THANH', this)" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Hoàn thành</button>
+            <button type="button" onclick="filterStatus('DA_HUY', this)" class="btn-filter px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container">Đã hủy</button>
           </div>
         </div>
 
@@ -290,13 +290,15 @@
 
   <!-- SCRIPTS -->
   <script>
-    function filterStatus(status) {
+    function filterStatus(status, activeBtn) {
       document.querySelectorAll('.btn-filter').forEach(btn => {
         btn.classList.remove('bg-tertiary-container', 'text-white');
         btn.classList.add('text-on-surface-variant');
       });
-      event.target.classList.add('bg-tertiary-container', 'text-white');
-      event.target.classList.remove('text-on-surface-variant');
+      if (activeBtn) {
+        activeBtn.classList.add('bg-tertiary-container', 'text-white');
+        activeBtn.classList.remove('text-on-surface-variant');
+      }
 
       const cards = document.querySelectorAll('.ca-hoc-card');
       cards.forEach(card => {

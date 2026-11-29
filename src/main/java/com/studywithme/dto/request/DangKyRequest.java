@@ -33,7 +33,7 @@ public class DangKyRequest {
     private String soDienThoai;
 
     @Builder.Default
-    private boolean dangKyLamGiangVien = false;
+    private Boolean dangKyLamGiangVien = false;
 
     public String getHoTen() {
         return hoTen;
@@ -68,10 +68,10 @@ public class DangKyRequest {
     }
 
     public boolean isDangKyLamGiangVien() {
-        return dangKyLamGiangVien;
+        return Boolean.TRUE.equals(dangKyLamGiangVien);
     }
 
-    public void setDangKyLamGiangVien(boolean dangKyLamGiangVien) {
-        this.dangKyLamGiangVien = dangKyLamGiangVien;
+    public void setDangKyLamGiangVien(Boolean dangKyLamGiangVien) {
+        this.dangKyLamGiangVien = Boolean.TRUE.equals(dangKyLamGiangVien);
     }
 }

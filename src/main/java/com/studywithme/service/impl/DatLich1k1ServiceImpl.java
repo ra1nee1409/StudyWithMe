@@ -11,6 +11,7 @@ import com.studywithme.entity.LichDayGiaSu;
 import com.studywithme.entity.LichSuViTien;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.admin.LoaiGiaoDichVi;
+import com.studywithme.entity.enums.giaovien.TrangThaiLichDay;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.entity.enums.shared.LoaiThongBao;
 import com.studywithme.exception.ResourceNotFoundException;
@@ -25,6 +26,7 @@ import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.ThongBaoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.payos.PayOS;
@@ -35,14 +37,23 @@ import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DatLich1k1ServiceImpl implements DatLich1k1Service {
+
+    private static final AtomicLong ORDER_CODE_SEQ = new AtomicLong(System.currentTimeMillis() % 10_000_000_000L);
+
+    private static long nextOrderCode() {
+        return ORDER_CODE_SEQ.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis() % 10_000_000_000L));
+    }
 
     private final DatLich1k1Repository datLich1k1Repository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
@@ -60,7 +71,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         NguoiDung hocVien = nguoiDungRepository.findById(hocVienId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học viên ID: " + hocVienId));
 
-        HoSoGiangVien giangVien = hoSoGiangVienRepository.findById(request.getGiangVienId())
+        HoSoGiangVien giangVien = hoSoGiangVienRepository.findByIdForUpdate(request.getGiangVienId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Không tìm thấy gia sư ID: " + request.getGiangVienId()));
 
@@ -93,7 +104,37 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                     "Gia sư đã có ca học khác trong khung giờ này. Vui lòng chọn thời gian khác!");
         }
 
-        BigDecimal hocPhi = request.getHocPhiCaHoc() != null ? request.getHocPhiCaHoc() : BigDecimal.ZERO;
+        boolean studentConflicting = datLich1k1Repository
+                .existsByHocVienIdAndThoiGianBatDauLessThanAndThoiGianKetThucGreaterThanAndTrangThaiNot(
+                        hocVienId,
+                        request.getThoiGianKetThuc(),
+                        request.getThoiGianBatDau(),
+                        TrangThaiDatLich.DA_HUY);
+        if (studentConflicting) {
+            throw new IllegalArgumentException("Bạn đã có ca học khác trong khung giờ này. Vui lòng chọn thời gian khác!");
+        }
+
+        LichDayGiaSu lichDay = null;
+        if (request.getLichDayId() != null) {
+            lichDay = lichDayGiaSuRepository.findById(request.getLichDayId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ lịch dạy ID: " + request.getLichDayId()));
+            if (lichDay.getGiangVien() == null || !lichDay.getGiangVien().getId().equals(giangVien.getId())) {
+                throw new IllegalArgumentException("Khung giờ lịch dạy không thuộc gia sư được chọn!");
+            }
+            if (lichDay.getTrangThai() != TrangThaiLichDay.CON_TRONG) {
+                throw new IllegalArgumentException("Khung giờ lịch dạy này hiện không còn trống!");
+            }
+        }
+
+        BigDecimal hocPhi;
+        if (lichDay != null && lichDay.getHocPhiMoiGio() != null && lichDay.getHocPhiMoiGio().compareTo(BigDecimal.ZERO) > 0) {
+            long minutes = Duration.between(request.getThoiGianBatDau(), request.getThoiGianKetThuc()).toMinutes();
+            hocPhi = lichDay.getHocPhiMoiGio()
+                    .multiply(BigDecimal.valueOf(minutes))
+                    .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
+        } else {
+            hocPhi = request.getHocPhiCaHoc() != null ? request.getHocPhiCaHoc() : BigDecimal.ZERO;
+        }
         if (hocPhi.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Học phí ca học không thể âm!");
         }
@@ -108,12 +149,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             monHoc = danhMucRepository.findById(request.getMonHocId()).orElse(null);
         }
 
-        LichDayGiaSu lichDay = null;
-        if (request.getLichDayId() != null) {
-            lichDay = lichDayGiaSuRepository.findById(request.getLichDayId()).orElse(null);
-        }
-
-        String maDatLich = "DL1K1-" + System.currentTimeMillis();
+        String maDatLich = "DL1K1-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         DatLich1k1 datLich = DatLich1k1.builder()
                 .maDatLich(maDatLich)
@@ -151,11 +187,11 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public DatLich1k1 giaSuPhanHoiCaHoc(Long giangVienId, Long datLichId, XacNhanCaHocRequest request) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền điều phối ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền điều phối ca học này!");
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
@@ -164,6 +200,9 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         }
 
         if (request.isChapNhan()) {
+            if (caHoc.getThoiGianBatDau() != null && caHoc.getThoiGianBatDau().isBefore(LocalDateTime.now())) {
+                throw new IllegalArgumentException("Không thể chấp nhận ca học đã quá thời gian bắt đầu!");
+            }
             caHoc.setTrangThai(TrangThaiDatLich.CHO_THANH_TOAN);
             log.info("Gia su ID {} da CHAP NHAN ca hoc 1-1 ma {}", giangVienId, caHoc.getMaDatLich());
         } else {
@@ -206,22 +245,36 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền cập nhật link phòng học của ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền cập nhật link phòng học của ca học này!");
         }
 
-        caHoc.setLinkPhongHoc(request.getLinkPhongHoc());
+        if (caHoc.getTrangThai() == TrangThaiDatLich.HOAN_THANH || caHoc.getTrangThai() == TrangThaiDatLich.DA_HUY) {
+            throw new IllegalStateException("Không thể cập nhật link phòng học cho ca học đã hoàn tất hoặc đã hủy!");
+        }
+
+        String link = request.getLinkPhongHoc() != null ? request.getLinkPhongHoc().trim() : "";
+        if (!link.matches("^https?://.+")) {
+            throw new IllegalArgumentException("Link phòng học phải bắt đầu bằng http:// hoặc https://");
+        }
+
+        caHoc.setLinkPhongHoc(link);
         return datLich1k1Repository.save(caHoc);
     }
 
     @Override
     @Transactional
     public DatLich1k1 xacNhanThanhToanKyQuy(Long datLichId) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
             log.info("Ca hoc 1-1 ma {} da duoc xac nhan ky quy truoc do (Idempotency check), bo qua xu ly lap.", caHoc.getMaDatLich());
             return caHoc;
+        }
+
+        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
+                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
+            throw new IllegalStateException("Không thể xác nhận ký quỹ cho ca học ở trạng thái: " + caHoc.getTrangThai().getMoTa());
         }
 
         caHoc.setTrangThai(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY);
@@ -258,7 +311,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getHocVien().getId().equals(hocVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền thanh toán cho ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền thanh toán cho ca học này!");
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
@@ -267,7 +320,11 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                     "Ca học này không ở trạng thái cần thanh toán (hiện tại: " + caHoc.getTrangThai().getMoTa() + ")!");
         }
 
-        long orderCode = Long.parseLong(String.valueOf(System.currentTimeMillis()).substring(3));
+        if (caHoc.getHocPhiCaHoc() == null || caHoc.getHocPhiCaHoc().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Học phí ca học phải lớn hơn 0 để tạo liên kết thanh toán PayOS!");
+        }
+
+        long orderCode = nextOrderCode();
         caHoc.setOrderCodePayos(orderCode);
         datLich1k1Repository.save(caHoc);
 
@@ -311,24 +368,27 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public DatLich1k1 xacNhanThanhToanKyQuyNgay(Long hocVienId, Long datLichId) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getHocVien().getId().equals(hocVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền thực hiện thao tác này!");
+            throw new AccessDeniedException("Bạn không có quyền thực hiện thao tác này!");
         }
 
         if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
             return caHoc;
         }
-        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
-                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
-            throw new IllegalArgumentException("Ca học này không ở trạng thái có thể thanh toán ký quỹ!");
+        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN) {
+            throw new IllegalArgumentException("Ca học phải được gia sư chấp nhận và ở trạng thái chờ thanh toán trước khi ký quỹ!");
         }
 
-        NguoiDung hocVien = caHoc.getHocVien();
+        NguoiDung hocVien = nguoiDungRepository.findByIdForUpdate(hocVienId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học viên ID: " + hocVienId));
         BigDecimal soTien = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc() : BigDecimal.ZERO;
-        if (hocVien.getSoDuVi().compareTo(soTien) >= 0 && soTien.compareTo(BigDecimal.ZERO) > 0) {
+        if (soTien.compareTo(BigDecimal.ZERO) > 0) {
+            if (hocVien.getSoDuVi().compareTo(soTien) < 0) {
+                throw new IllegalArgumentException("Số dư ví không đủ để thanh toán ký quỹ. Vui lòng nạp thêm tiền hoặc thanh toán qua VietQR PayOS!");
+            }
             hocVien.setSoDuVi(hocVien.getSoDuVi().subtract(soTien));
             nguoiDungRepository.save(hocVien);
             log.info("Đã trừ {} VND từ ví học viên ID {} để thanh toán ký quỹ ca học {}", soTien, hocVienId, caHoc.getMaDatLich());
@@ -362,11 +422,11 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public DatLich1k1 hoanTatCaHoc(Long giangVienId, Long datLichId) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền xác nhận hoàn tất ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền xác nhận hoàn tất ca học này!");
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.DA_THANH_TOAN_KY_QUY
@@ -376,8 +436,9 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         caHoc.setTrangThai(TrangThaiDatLich.HOAN_THANH);
 
-        // Giải phóng học phí ký quỹ vào ví gia sư
-        HoSoGiangVien gv = caHoc.getGiangVien();
+        // Giải phóng học phí ký quỹ vào ví gia sư (khóa dòng để chống cộng trùng khi gọi đồng thời)
+        HoSoGiangVien gv = hoSoGiangVienRepository.findByIdForUpdate(caHoc.getGiangVien().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ gia sư ID: " + giangVienId));
         BigDecimal soDuTruoc = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
         BigDecimal thucNhan = caHoc.getThucNhanGiaSu();
         BigDecimal soDuSau = soDuTruoc.add(thucNhan);
@@ -428,11 +489,11 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public DatLich1k1 hocVienHuyCaHoc(Long hocVienId, Long datLichId, String lyDoHuy) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getHocVien().getId().equals(hocVienId)) {
-            throw new IllegalArgumentException("Bạn không phải người đặt ca học này!");
+            throw new AccessDeniedException("Bạn không phải người đặt ca học này!");
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN
@@ -462,18 +523,21 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public DatLich1k1 giaSuHuyCaHoc(Long giangVienId, Long datLichId, String lyDoHuy) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền điều phối ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền điều phối ca học này!");
         }
 
-        if (caHoc.getTrangThai() == TrangThaiDatLich.HOAN_THANH || caHoc.getTrangThai() == TrangThaiDatLich.DA_HUY) {
-            throw new IllegalArgumentException("Không thể hủy ca học đã hoàn tất hoặc đã hủy!");
+        if (caHoc.getTrangThai() == TrangThaiDatLich.HOAN_THANH
+                || caHoc.getTrangThai() == TrangThaiDatLich.DA_HUY
+                || caHoc.getTrangThai() == TrangThaiDatLich.TRANH_CHAP) {
+            throw new IllegalArgumentException("Không thể hủy ca học đã hoàn tất, đã hủy hoặc đang tranh chấp!");
         }
 
-        if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
+        if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY
+                || caHoc.getTrangThai() == TrangThaiDatLich.DANG_DIEN_RA) {
             hoanTienKyQuyVaoViHocVien(caHoc, "Gia sư bận đột xuất hủy ca: " + (lyDoHuy != null ? lyDoHuy : ""));
             caHoc.setLyDoHuy("Gia sư hủy ca: " + (lyDoHuy != null && !lyDoHuy.isBlank() ? lyDoHuy : "Bận đột xuất") + " (Đã hoàn tiền cho học viên)");
         } else {
@@ -501,7 +565,8 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public void hoanTienKyQuyVaoViHocVien(DatLich1k1 caHoc, String lyDo) {
-        NguoiDung hocVien = caHoc.getHocVien();
+        NguoiDung hocVien = nguoiDungRepository.findByIdForUpdate(caHoc.getHocVien().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học viên để hoàn tiền"));
         BigDecimal soTien = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc() : BigDecimal.ZERO;
         if (soTien.compareTo(BigDecimal.ZERO) <= 0) {
             return;

@@ -3,8 +3,10 @@ package com.studywithme.config;
 import com.studywithme.security.CustomAccessDeniedHandler;
 import com.studywithme.security.JwtAuthenticationEntryPoint;
 import com.studywithme.security.JwtAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -31,13 +33,16 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint unauthorizedHandler;
     private final CustomAccessDeniedHandler accessDeniedHandler;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final List<String> allowedOrigins;
 
     public SecurityConfig(JwtAuthenticationEntryPoint unauthorizedHandler,
                           CustomAccessDeniedHandler accessDeniedHandler,
-                          JwtAuthenticationFilter jwtAuthenticationFilter) {
+                          JwtAuthenticationFilter jwtAuthenticationFilter,
+                          @Value("${app.cors.allowed-origins:http://localhost:8080,http://127.0.0.1:8080}") List<String> allowedOrigins) {
         this.unauthorizedHandler = unauthorizedHandler;
         this.accessDeniedHandler = accessDeniedHandler;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.allowedOrigins = allowedOrigins;
     }
 
     @Bean
@@ -61,6 +66,9 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers("/uploads/cv/**").hasAnyAuthority("ROLE_QUAN_TRI", "ROLE_GIANG_VIEN")
+                .requestMatchers(HttpMethod.POST, "/api/payment/payos_transfer_handler").permitAll()
+                .requestMatchers(HttpMethod.GET, "/payment/payos-callback").permitAll()
                 .requestMatchers(
                     "/",
                     "/index",
@@ -80,8 +88,6 @@ public class SecurityConfig {
                     "/cart/**",
                     "/checkout",
                     "/checkout/**",
-                    "/payment/**",
-                    "/api/payment/**",
                     "/*.html",
                     "/css/**",
                     "/js/**",
@@ -110,7 +116,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedOriginPatterns(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "Accept"));
         configuration.setAllowCredentials(true);

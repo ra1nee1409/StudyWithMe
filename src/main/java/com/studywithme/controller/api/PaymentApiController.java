@@ -16,8 +16,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import vn.payos.model.webhooks.Webhook;
 import vn.payos.model.webhooks.WebhookData;
@@ -37,10 +41,19 @@ public class PaymentApiController {
     private final DonHangRepository donHangRepository;
     private final DatLich1k1Repository datLich1k1Repository;
 
+    @Value("${app.payment.demo-enabled:false}")
+    private boolean demoPaymentEnabled;
+
+    private boolean isAdmin(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_QUAN_TRI".equals(a.getAuthority()));
+    }
+
     /**
      * API Tạo đơn hàng và sinh link thanh toán VietQR payOS
      */
     @PostMapping("/tao-don-hang")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, String>>> taoDonHang(
             @Valid @RequestBody CheckoutRequest request,
             Principal principal,
@@ -63,6 +76,7 @@ public class PaymentApiController {
      * Alias endpoint: POST /api/payment/payos/tao-don-hang
      */
     @PostMapping("/payos/tao-don-hang")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, String>>> taoDonHangPayOs(
             @Valid @RequestBody CheckoutRequest request,
             Principal principal,
@@ -83,6 +97,11 @@ public class PaymentApiController {
 
             // 1. Xác thực tính toàn vẹn và chữ ký số HMAC-SHA256 với checksumKey
             WebhookData data = payOsService.xacThucWebhook(webhookPayload);
+
+            if (Boolean.FALSE.equals(webhookPayload.getSuccess())) {
+                log.warn("Webhook PayOS báo giao dịch không thành công: code={}, desc={}", webhookPayload.getCode(), webhookPayload.getDesc());
+                return ResponseEntity.ok(Map.of("success", true, "message", "Ignored unsuccessful payment event"));
+            }
 
             if (data != null) {
                 log.info("Dữ liệu giao dịch payOS: orderCode={}, amount={}, reference={}",
@@ -119,7 +138,18 @@ public class PaymentApiController {
      * API kiểm tra trạng thái đơn hàng payOS theo orderCode
      */
     @GetMapping("/kiem-tra/{orderCode}")
-    public ResponseEntity<ApiResponse<PaymentResultDto>> kiemTraDonHang(@PathVariable Long orderCode) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<PaymentResultDto>> kiemTraDonHang(
+            @PathVariable Long orderCode,
+            Principal principal,
+            Authentication authentication) {
+        DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
+        if (donHang != null && !isAdmin(authentication)) {
+            String ownerEmail = donHang.getNguoiDung() != null ? donHang.getNguoiDung().getEmail() : null;
+            if (principal == null || ownerEmail == null || !ownerEmail.equalsIgnoreCase(principal.getName())) {
+                throw new AccessDeniedException("Bạn không có quyền kiểm tra đơn hàng này.");
+            }
+        }
         PaymentResultDto result = paymentService.xuLyPayOsCallback(orderCode);
         if (result.isThanhCong()) {
             return ResponseEntity.ok(ApiResponse.success("Thanh toán thành công.", result));
@@ -143,12 +173,26 @@ public class PaymentApiController {
     }
 
     /**
-     * API Mô phỏng thanh toán thành công (Dành riêng cho việc Demo & Bảo vệ Đồ án tốt nghiệp)
+     * API Mô phỏng thanh toán thành công (chỉ bật khi app.payment.demo-enabled=true và yêu cầu đăng nhập)
      */
     @PostMapping("/demo/kich-hoat/{orderCode}")
-    public ResponseEntity<ApiResponse<PaymentResultDto>> demoKichHoatDonHang(@PathVariable Long orderCode) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<PaymentResultDto>> demoKichHoatDonHang(
+            @PathVariable Long orderCode,
+            Principal principal,
+            Authentication authentication) {
+        if (!demoPaymentEnabled) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Chế độ thanh toán mô phỏng đang bị tắt trên môi trường này."));
+        }
         DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
         if (donHang != null) {
+            if (!isAdmin(authentication)) {
+                String ownerEmail = donHang.getNguoiDung() != null ? donHang.getNguoiDung().getEmail() : null;
+                if (principal == null || ownerEmail == null || !ownerEmail.equalsIgnoreCase(principal.getName())) {
+                    throw new AccessDeniedException("Bạn không có quyền kích hoạt đơn hàng này.");
+                }
+            }
             long amountVal = donHang.getTongTienThanhToan() != null ? donHang.getTongTienThanhToan().longValue() : 0L;
             payOsService.kichHoatDonHang(orderCode, "DEMO_TXN_" + System.currentTimeMillis(), amountVal);
             PaymentResultDto result = paymentService.xuLyPayOsCallback(orderCode);
@@ -158,6 +202,12 @@ public class PaymentApiController {
         DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayos(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng hoặc ca học với mã orderCode: " + orderCode));
 
+        if (!isAdmin(authentication)) {
+            String ownerEmail = caHoc.getHocVien() != null ? caHoc.getHocVien().getEmail() : null;
+            if (principal == null || ownerEmail == null || !ownerEmail.equalsIgnoreCase(principal.getName())) {
+                throw new AccessDeniedException("Bạn không có quyền kích hoạt ký quỹ ca học này.");
+            }
+        }
         long amountVal = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc().longValue() : 0L;
         payOsService.kichHoatDonHang(orderCode, "DEMO_1K1_" + System.currentTimeMillis(), amountVal);
         PaymentResultDto result = PaymentResultDto.builder()

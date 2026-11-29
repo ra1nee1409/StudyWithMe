@@ -22,10 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -36,8 +34,7 @@ import java.util.stream.Collectors;
 public class StudentLearningServiceImpl implements StudentLearningService {
 
     private static final Pattern YOUTUBE_PATTERN = Pattern.compile(
-            "(?:https?:\\/\\/)?(?:www\\.)?(?:youtube\\.com\\/(?:watch\\?v=|embed\\/)|youtu\\.be\\/)([a-zA-Z0-9_-]{11})"
-    );
+            "(?:https?:\\/\\/)?(?:www\\.)?(?:youtube\\.com\\/(?:watch\\?v=|embed\\/)|youtu\\.be\\/)([a-zA-Z0-9_-]{11})");
 
     private final KhoaHocRepository khoaHocRepository;
     private final ChuongHocRepository chuongHocRepository;
@@ -47,11 +44,11 @@ public class StudentLearningServiceImpl implements StudentLearningService {
     private final NguoiDungRepository nguoiDungRepository;
 
     public StudentLearningServiceImpl(KhoaHocRepository khoaHocRepository,
-                                     ChuongHocRepository chuongHocRepository,
-                                     BaiHocRepository baiHocRepository,
-                                     GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository,
-                                     TienDoBaiHocRepository tienDoBaiHocRepository,
-                                     NguoiDungRepository nguoiDungRepository) {
+            ChuongHocRepository chuongHocRepository,
+            BaiHocRepository baiHocRepository,
+            GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository,
+            TienDoBaiHocRepository tienDoBaiHocRepository,
+            NguoiDungRepository nguoiDungRepository) {
         this.khoaHocRepository = khoaHocRepository;
         this.chuongHocRepository = chuongHocRepository;
         this.baiHocRepository = baiHocRepository;
@@ -64,25 +61,32 @@ public class StudentLearningServiceImpl implements StudentLearningService {
     @Transactional
     public PhongHocDto layThongTinPhongHoc(String courseSlug, Long studentId, Long lessonId) {
         KhoaHoc khoaHoc = khoaHocRepository.findByDuongDanSlug(courseSlug)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học với đường dẫn: " + courseSlug));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy khóa học với đường dẫn: " + courseSlug));
 
         GhiDanhKhoaHoc ghiDanh = ghiDanhKhoaHocRepository.findByNguoiDungIdAndKhoaHocId(studentId, khoaHoc.getId())
-                .orElseThrow(() -> new AccessDeniedException("Bạn chưa ghi danh khóa học này. Vui lòng thanh toán học phí để truy cập bài học."));
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Bạn chưa ghi danh khóa học này. Vui lòng thanh toán học phí để truy cập bài học."));
 
+        // Tải toàn bộ bài học của khóa trong 1 truy vấn thay vì lặp N truy vấn theo từng chương
         List<ChuongHoc> danhSachChuongHoc = chuongHocRepository.findByKhoaHocIdOrderByThuTuSapXepAsc(khoaHoc.getId());
+        List<BaiHoc> allLessons = baiHocRepository
+                .findByChuongHocKhoaHocIdOrderByChuongHocThuTuSapXepAscThuTuSapXepAsc(khoaHoc.getId());
 
-        List<BaiHoc> allLessons = new ArrayList<>();
+        Map<Long, List<BaiHoc>> lessonsByChapter = allLessons.stream()
+                .collect(Collectors.groupingBy(b -> b.getChuongHoc().getId()));
         for (ChuongHoc chuong : danhSachChuongHoc) {
-            List<BaiHoc> baiHocList = baiHocRepository.findByChuongHocIdOrderByThuTuSapXepAsc(chuong.getId());
-            if (chuong.getDanhSachBaiHoc() != null) {
-                chuong.getDanhSachBaiHoc().size();
+            List<BaiHoc> baiHocList = lessonsByChapter.getOrDefault(chuong.getId(), List.of());
+            if (chuong.getDanhSachBaiHoc() != null && chuong.getDanhSachBaiHoc().size() < baiHocList.size()) {
+                Set<Long> existingIds = chuong.getDanhSachBaiHoc().stream()
+                        .map(BaiHoc::getId)
+                        .collect(Collectors.toSet());
                 for (BaiHoc bh : baiHocList) {
-                    if (chuong.getDanhSachBaiHoc().stream().noneMatch(existing -> Objects.equals(existing.getId(), bh.getId()))) {
+                    if (!existingIds.contains(bh.getId())) {
                         chuong.getDanhSachBaiHoc().add(bh);
                     }
                 }
             }
-            allLessons.addAll(baiHocList);
         }
 
         List<TienDoBaiHoc> tienDoList = tienDoBaiHocRepository
@@ -122,7 +126,9 @@ public class StudentLearningServiceImpl implements StudentLearningService {
 
         long tongSoBai = allLessons.size();
         long soBaiHoanThanh = tapHopBaiHocDaHoanThanh.size();
-        int phanTram = tongSoBai > 0 ? (int) Math.round((double) soBaiHoanThanh * 100 / tongSoBai) : 0;
+        int phanTram = tongSoBai > 0
+                ? Math.min(100, Math.max(0, (int) Math.round((double) soBaiHoanThanh * 100 / tongSoBai)))
+                : 0;
 
         if (ghiDanh.getPhanTramTienDo() == null || ghiDanh.getPhanTramTienDo() != phanTram) {
             ghiDanh.setPhanTramTienDo(phanTram);
@@ -158,7 +164,8 @@ public class StudentLearningServiceImpl implements StudentLearningService {
     @Transactional
     public TienDoKhoaHocResponse capNhatTienDo(Long studentId, TienDoBaiHocRequest request) {
         BaiHoc baiHoc = baiHocRepository.findById(request.getBaiHocId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài học với ID: " + request.getBaiHocId()));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy bài học với ID: " + request.getBaiHocId()));
 
         KhoaHoc khoaHoc = baiHoc.getChuongHoc().getKhoaHoc();
         GhiDanhKhoaHoc ghiDanh = ghiDanhKhoaHocRepository.findByNguoiDungIdAndKhoaHocId(studentId, khoaHoc.getId())
@@ -175,9 +182,12 @@ public class StudentLearningServiceImpl implements StudentLearningService {
                             .build();
                 });
 
-        boolean daHoanThanh = Boolean.TRUE.equals(request.getDaHoanThanh());
-        tienDo.setDaHoanThanh(daHoanThanh);
-        tienDo.setThoiGianHoanThanh(daHoanThanh ? LocalDateTime.now() : null);
+        if (request.getDaHoanThanh() != null) {
+            boolean daHoanThanhReq = Boolean.TRUE.equals(request.getDaHoanThanh());
+            tienDo.setDaHoanThanh(daHoanThanhReq);
+            tienDo.setThoiGianHoanThanh(daHoanThanhReq ? LocalDateTime.now() : null);
+        }
+        boolean daHoanThanh = Boolean.TRUE.equals(tienDo.getDaHoanThanh());
         if (request.getGiayDungLai() != null && request.getGiayDungLai() >= 0) {
             tienDo.setGiayDungLai(request.getGiayDungLai());
         }
@@ -189,7 +199,9 @@ public class StudentLearningServiceImpl implements StudentLearningService {
 
         long tongSoBai = baiHocRepository.countByChuongHocKhoaHocId(khoaHoc.getId());
 
-        int phanTram = tongSoBai > 0 ? (int) Math.round((double) soBaiHoanThanh * 100 / tongSoBai) : 0;
+        int phanTram = tongSoBai > 0
+                ? Math.min(100, Math.max(0, (int) Math.round((double) soBaiHoanThanh * 100 / tongSoBai)))
+                : 0;
         ghiDanh.setPhanTramTienDo(phanTram);
         ghiDanhKhoaHocRepository.save(ghiDanh);
 
@@ -216,6 +228,9 @@ public class StudentLearningServiceImpl implements StudentLearningService {
             String videoId = matcher.group(1);
             return "https://www.youtube.com/embed/" + videoId + "?autoplay=1&rel=0&modestbranding=1&enablejsapi=1";
         }
-        return trimmed;
+        if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/uploads/")) {
+            return trimmed;
+        }
+        return "";
     }
 }

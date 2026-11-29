@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@TestPropertySource(properties = "app.payment.demo-enabled=true")
 @Transactional
 class StudentCaHocAndPaymentIntegrationTest {
 
@@ -193,6 +195,10 @@ class StudentCaHocAndPaymentIntegrationTest {
 
         // Gia sư chấp nhận
         datLich1k1Service.giaSuPhanHoiCaHoc(tutorProfile.getId(), caHoc.getId(), new XacNhanCaHocRequest(true, null));
+
+        // Cấp số dư ví hợp lệ để thanh toán ký quỹ (hệ thống chặn thanh toán khi ví không đủ tiền)
+        studentUser.setSoDuVi(BigDecimal.valueOf(500000));
+        nguoiDungRepository.save(studentUser);
 
         // Học viên thanh toán ký quỹ ngay
         mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1/" + caHoc.getId() + "/thanh-toan-ky-quy-ngay")

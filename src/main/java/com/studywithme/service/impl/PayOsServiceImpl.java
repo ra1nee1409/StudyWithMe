@@ -23,15 +23,23 @@ import vn.payos.model.webhooks.ConfirmWebhookResponse;
 import vn.payos.model.webhooks.WebhookData;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PayOsServiceImpl implements PayOsService {
+
+    private static final AtomicLong ORDER_CODE_SEQ = new AtomicLong(System.currentTimeMillis() % 10_000_000_000L);
+
+    private static long nextOrderCode() {
+        return ORDER_CODE_SEQ.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis() % 10_000_000_000L));
+    }
 
     private final PayOS payOS;
     private final PayOSConfig payOSConfig;
@@ -50,7 +58,7 @@ public class PayOsServiceImpl implements PayOsService {
     @Override
     @Transactional
     public String taoLinkThanhToan(DonHang donHang, String baseUrl) {
-        long orderCode = Long.parseLong(String.valueOf(System.currentTimeMillis()).substring(3));
+        long orderCode = nextOrderCode();
         donHang.setOrderCodePayos(orderCode);
         donHangRepository.save(donHang);
 
@@ -133,6 +141,10 @@ public class PayOsServiceImpl implements PayOsService {
             log.warn("Dữ liệu webhook không hợp lệ: null");
             return false;
         }
+        if (webhookData.getCode() != null && !"00".equals(webhookData.getCode())) {
+            log.warn("Webhook PayOS trả về mã không thành công: {}", webhookData.getCode());
+            return false;
+        }
 
         return kichHoatDonHang(
                 webhookData.getOrderCode(),
@@ -149,15 +161,25 @@ public class PayOsServiceImpl implements PayOsService {
             return false;
         }
 
-        DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
+        DonHang donHang = donHangRepository.findByOrderCodePayosForUpdate(orderCode).orElse(null);
         if (donHang == null) {
             // WBS 1.1: Tự động tra cứu và kích hoạt ký quỹ cho ca học kèm 1-1 (DatLich1k1)
-            DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayos(orderCode).orElse(null);
+            DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayosForUpdate(orderCode).orElse(null);
             if (caHoc != null) {
                 log.info("Xử lý Webhook PayOS kích hoạt ký quỹ ca học 1-1 mã: {}, orderCode: {}", caHoc.getMaDatLich(), orderCode);
                 if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
                     log.info("Ca học 1-1 #{} đã được xử lý ký quỹ trước đó (Idempotency check).", caHoc.getMaDatLich());
                     return true;
+                }
+                if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
+                        && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
+                    log.warn("Từ chối kích hoạt ký quỹ cho ca học 1-1 #{} ở trạng thái {}", caHoc.getMaDatLich(), caHoc.getTrangThai());
+                    return false;
+                }
+                long expected1k1 = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc().longValue() : 0L;
+                if (expected1k1 > 0 && (soTien == null || soTien < expected1k1)) {
+                    log.warn("Số tiền thanh toán PayOS ({}) nhỏ hơn học phí ca 1-1 ({}) cho mã {}", soTien, expected1k1, caHoc.getMaDatLich());
+                    return false;
                 }
                 if (maGiaoDich != null && !maGiaoDich.isBlank()) {
                     caHoc.setMaGiaoDichPayos(maGiaoDich);
@@ -176,6 +198,15 @@ public class PayOsServiceImpl implements PayOsService {
             log.info("Đơn hàng #{} đã được xử lý thanh toán trước đó (Idempotency check).", donHang.getMaDonHang());
             return true;
         }
+        if (donHang.getTrangThaiThanhToan() != TrangThaiThanhToan.CHO_THANH_TOAN) {
+            log.warn("Từ chối kích hoạt đơn hàng #{} ở trạng thái {}", donHang.getMaDonHang(), donHang.getTrangThaiThanhToan());
+            return false;
+        }
+        long expectedOrderAmount = donHang.getTongTienThanhToan() != null ? donHang.getTongTienThanhToan().longValue() : 0L;
+        if (expectedOrderAmount > 0 && (soTien == null || soTien < expectedOrderAmount)) {
+            log.warn("Số tiền thanh toán PayOS ({}) nhỏ hơn tổng đơn hàng ({}) cho mã #{}", soTien, expectedOrderAmount, donHang.getMaDonHang());
+            return false;
+        }
 
         // Cập nhật trạng thái đơn hàng
         donHang.setTrangThaiThanhToan(TrangThaiThanhToan.DA_THANH_TOAN);
@@ -187,91 +218,90 @@ public class PayOsServiceImpl implements PayOsService {
         }
         donHangRepository.save(donHang);
 
-        // Kích hoạt khóa học cho học viên & cộng 80% ví giảng viên
+        // Kích hoạt khóa học cho học viên & cộng ví giảng viên theo tỷ lệ cấu hình
         NguoiDung hocVien = donHang.getNguoiDung();
         List<ChiTietDonHang> danhSachChiTiet = chiTietDonHangRepository.findByDonHangId(donHang.getId());
         if (danhSachChiTiet == null || danhSachChiTiet.isEmpty()) {
             danhSachChiTiet = donHang.getDanhSachChiTiet() != null ? donHang.getDanhSachChiTiet() : Collections.emptyList();
         }
 
+        BigDecimal tyLeSan = cauHinhHeThongService.layTyLeHoaHongSan();
+        BigDecimal heSoSan = cauHinhHeThongService.layHeSoHoaHongSan();
+        BigDecimal tyLeGv = BigDecimal.valueOf(100).subtract(tyLeSan);
+
         for (ChiTietDonHang ct : danhSachChiTiet) {
+            BigDecimal donGia = ct.getDonGia() != null ? ct.getDonGia() : BigDecimal.ZERO;
             if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
                 KhoaHoc kh = khoaHocRepository.findById(ct.getSanPhamId()).orElse(null);
-                if (kh != null) {
-                    // Ghi danh nếu chưa có
-                    if (!ghiDanhKhoaHocRepository.existsByNguoiDungIdAndKhoaHocId(hocVien.getId(), kh.getId())) {
-                        GhiDanhKhoaHoc ghiDanh = GhiDanhKhoaHoc.builder()
-                                .nguoiDung(hocVien)
-                                .khoaHoc(kh)
-                                .donHang(donHang)
-                                .phanTramTienDo(0)
-                                .build();
-                        ghiDanhKhoaHocRepository.save(ghiDanh);
+                if (kh != null && !ghiDanhKhoaHocRepository.existsByNguoiDungIdAndKhoaHocId(hocVien.getId(), kh.getId())) {
+                    GhiDanhKhoaHoc ghiDanh = GhiDanhKhoaHoc.builder()
+                            .nguoiDung(hocVien)
+                            .khoaHoc(kh)
+                            .donHang(donHang)
+                            .phanTramTienDo(0)
+                            .build();
+                    ghiDanhKhoaHocRepository.save(ghiDanh);
 
-                        kh.setSoHocVien(kh.getSoHocVien() != null ? kh.getSoHocVien() + 1 : 1);
-                        khoaHocRepository.save(kh);
-                    }
+                    kh.setSoHocVien(kh.getSoHocVien() != null ? kh.getSoHocVien() + 1 : 1);
+                    khoaHocRepository.save(kh);
 
-                    // Cộng doanh thu cho Giảng viên theo tỷ lệ cấu hình hệ thống
-                    HoSoGiangVien gv = kh.getGiangVien();
-                    if (gv != null) {
-                        BigDecimal heSoGv = cauHinhHeThongService.layHeSoGiangVienNhan();
-                        BigDecimal tyLeGv = BigDecimal.valueOf(100).subtract(cauHinhHeThongService.layTyLeHoaHongSan());
-                        BigDecimal tienGiangVien = ct.getDonGia().multiply(heSoGv);
-                        BigDecimal soDuTruoc = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
-                        BigDecimal soDuSau = soDuTruoc.add(tienGiangVien);
+                    if (kh.getGiangVien() != null && donGia.compareTo(BigDecimal.ZERO) > 0) {
+                        HoSoGiangVien gv = hoSoGiangVienRepository.findByIdForUpdate(kh.getGiangVien().getId()).orElse(null);
+                        if (gv != null) {
+                            BigDecimal phiSan = donGia.multiply(heSoSan).setScale(2, RoundingMode.HALF_UP);
+                            BigDecimal tienGiangVien = donGia.subtract(phiSan);
+                            BigDecimal soDuTruoc = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
+                            BigDecimal soDuSau = soDuTruoc.add(tienGiangVien);
 
-                        gv.setSoDuVi(soDuSau);
-                        hoSoGiangVienRepository.save(gv);
+                            gv.setSoDuVi(soDuSau);
+                            hoSoGiangVienRepository.save(gv);
 
-                        LichSuViTien ls = LichSuViTien.builder()
-                                .giangVien(gv)
-                                .soTienBienDong(tienGiangVien)
-                                .soDuTruoc(soDuTruoc)
-                                .soDuSau(soDuSau)
-                                .loaiGiaoDich(LoaiGiaoDichVi.TIEN_BAN_KHOA_HOC)
-                                .maThamChieu(donHang.getId())
-                                .moTaGiaoDich("Thu nhập " + tyLeGv + "% bán khóa học (payOS): " + kh.getTieuDe() + " (Đơn #" + donHang.getMaDonHang() + ")")
-                                .build();
-                        lichSuViTienRepository.save(ls);
+                            LichSuViTien ls = LichSuViTien.builder()
+                                    .giangVien(gv)
+                                    .soTienBienDong(tienGiangVien)
+                                    .soDuTruoc(soDuTruoc)
+                                    .soDuSau(soDuSau)
+                                    .loaiGiaoDich(LoaiGiaoDichVi.TIEN_BAN_KHOA_HOC)
+                                    .maThamChieu(donHang.getId())
+                                    .moTaGiaoDich("Thu nhập " + tyLeGv + "% bán khóa học (payOS): " + kh.getTieuDe() + " (Đơn #" + donHang.getMaDonHang() + ")")
+                                    .build();
+                            lichSuViTienRepository.save(ls);
+                        }
                     }
                 }
             } else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) {
                 LopHocTrucTuyen lh = lopHocTrucTuyenRepository.findById(ct.getSanPhamId()).orElse(null);
-                if (lh != null) {
-                    // Đăng ký lớp nếu chưa có
-                    if (!dangKyLopHocRepository.existsByHocVienIdAndLopHocId(hocVien.getId(), lh.getId())) {
-                        DangKyLopHoc dangKy = DangKyLopHoc.builder()
-                                .hocVien(hocVien)
-                                .lopHoc(lh)
-                                .donHang(donHang)
-                                .trangThaiThamGia(TrangThaiThamGiaLop.DA_XAC_NHAN)
-                                .build();
-                        dangKyLopHocRepository.save(dangKy);
-                    }
+                if (lh != null && !dangKyLopHocRepository.existsByHocVienIdAndLopHocId(hocVien.getId(), lh.getId())) {
+                    DangKyLopHoc dangKy = DangKyLopHoc.builder()
+                            .hocVien(hocVien)
+                            .lopHoc(lh)
+                            .donHang(donHang)
+                            .trangThaiThamGia(TrangThaiThamGiaLop.DA_XAC_NHAN)
+                            .build();
+                    dangKyLopHocRepository.save(dangKy);
 
-                    // Cộng doanh thu cho Gia sư của lớp theo tỷ lệ cấu hình hệ thống
-                    HoSoGiangVien gv = lh.getGiangVien();
-                    if (gv != null) {
-                        BigDecimal heSoGv = cauHinhHeThongService.layHeSoGiangVienNhan();
-                        BigDecimal tyLeGv = BigDecimal.valueOf(100).subtract(cauHinhHeThongService.layTyLeHoaHongSan());
-                        BigDecimal tienGiangVien = ct.getDonGia().multiply(heSoGv);
-                        BigDecimal soDuTruoc = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
-                        BigDecimal soDuSau = soDuTruoc.add(tienGiangVien);
+                    if (lh.getGiangVien() != null && donGia.compareTo(BigDecimal.ZERO) > 0) {
+                        HoSoGiangVien gv = hoSoGiangVienRepository.findByIdForUpdate(lh.getGiangVien().getId()).orElse(null);
+                        if (gv != null) {
+                            BigDecimal phiSan = donGia.multiply(heSoSan).setScale(2, RoundingMode.HALF_UP);
+                            BigDecimal tienGiangVien = donGia.subtract(phiSan);
+                            BigDecimal soDuTruoc = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
+                            BigDecimal soDuSau = soDuTruoc.add(tienGiangVien);
 
-                        gv.setSoDuVi(soDuSau);
-                        hoSoGiangVienRepository.save(gv);
+                            gv.setSoDuVi(soDuSau);
+                            hoSoGiangVienRepository.save(gv);
 
-                        LichSuViTien ls = LichSuViTien.builder()
-                                .giangVien(gv)
-                                .soTienBienDong(tienGiangVien)
-                                .soDuTruoc(soDuTruoc)
-                                .soDuSau(soDuSau)
-                                .loaiGiaoDich(LoaiGiaoDichVi.TIEN_BAN_LOP_HOC)
-                                .maThamChieu(donHang.getId())
-                                .moTaGiaoDich("Thu nhập " + tyLeGv + "% lớp học gia sư (payOS): " + lh.getTieuDeLop() + " (Đơn #" + donHang.getMaDonHang() + ")")
-                                .build();
-                        lichSuViTienRepository.save(ls);
+                            LichSuViTien ls = LichSuViTien.builder()
+                                    .giangVien(gv)
+                                    .soTienBienDong(tienGiangVien)
+                                    .soDuTruoc(soDuTruoc)
+                                    .soDuSau(soDuSau)
+                                    .loaiGiaoDich(LoaiGiaoDichVi.TIEN_BAN_LOP_HOC)
+                                    .maThamChieu(donHang.getId())
+                                    .moTaGiaoDich("Thu nhập " + tyLeGv + "% lớp học gia sư (payOS): " + lh.getTieuDeLop() + " (Đơn #" + donHang.getMaDonHang() + ")")
+                                    .build();
+                            lichSuViTienRepository.save(ls);
+                        }
                     }
                 }
             }

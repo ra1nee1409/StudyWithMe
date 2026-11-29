@@ -23,18 +23,27 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class GiangVienKycServiceImpl implements GiangVienKycService {
+
+    private static final long MAX_CV_BYTES = 10L * 1024 * 1024;
+    private static final Set<String> ALLOWED_CV_EXTENSIONS = Set.of(".pdf", ".jpg", ".jpeg", ".png", ".webp");
+    private static final Set<String> ALLOWED_CV_MIME_TYPES = Set.of(
+            "application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"
+    );
 
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final ChungChiGiangVienRepository chungChiGiangVienRepository;
@@ -116,6 +125,13 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
         hoSo.setTrangThaiDuyet(TrangThaiGiangVien.TU_CHOI);
         hoSo.setLyDoTuChoi(lyDo != null && !lyDo.trim().isEmpty() ? lyDo.trim() : "Hồ sơ hoặc chứng chỉ chưa đáp ứng đủ tiêu chuẩn kiểm duyệt của hệ thống.");
 
+        // Đảm bảo thu hồi ROLE_GIANG_VIEN nếu hồ sơ từng được duyệt trước đó
+        NguoiDung nguoiDung = hoSo.getNguoiDung();
+        if (nguoiDung != null && nguoiDung.getDanhSachVaiTro() != null
+                && nguoiDung.getDanhSachVaiTro().removeIf(vt -> vt.getTenVaiTro() == VaiTroName.ROLE_GIANG_VIEN)) {
+            nguoiDungRepository.save(nguoiDung);
+        }
+
         HoSoGiangVien savedHoSo = hoSoGiangVienRepository.save(hoSo);
         return mapToResponse(savedHoSo);
     }
@@ -184,6 +200,8 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
             throw new IllegalStateException("Tài khoản của bạn đã được phê duyệt làm Giảng viên chính thức!");
         }
 
+        String safeVideoUrl = sanitizeHttpUrl(request.getLinkVideoDayThu(), "Link video dạy thử");
+
         HoSoGiangVien hoSo;
         if (hoSoOpt.isPresent()) {
             hoSo = hoSoOpt.get();
@@ -193,7 +211,7 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
             // Nếu bị từ chối trước đó, cập nhật lại để gửi xét duyệt lại
             hoSo.setTieuDeChuyenMon(request.getTieuDeChuyenMon().trim());
             hoSo.setGioiThieuBanThan(request.getGioiThieuBanThan().trim());
-            hoSo.setLinkVideoDayThu(request.getLinkVideoDayThu() != null ? request.getLinkVideoDayThu().trim() : null);
+            hoSo.setLinkVideoDayThu(safeVideoUrl);
             hoSo.setTenNganHang(request.getTenNganHang() != null ? request.getTenNganHang().trim() : null);
             hoSo.setSoTaiKhoanNganHang(request.getSoTaiKhoanNganHang() != null ? request.getSoTaiKhoanNganHang().trim() : null);
             hoSo.setTenChuTaiKhoan(request.getTenChuTaiKhoan() != null ? request.getTenChuTaiKhoan().trim() : null);
@@ -204,7 +222,7 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
                     .nguoiDung(user)
                     .tieuDeChuyenMon(request.getTieuDeChuyenMon().trim())
                     .gioiThieuBanThan(request.getGioiThieuBanThan().trim())
-                    .linkVideoDayThu(request.getLinkVideoDayThu() != null ? request.getLinkVideoDayThu().trim() : null)
+                    .linkVideoDayThu(safeVideoUrl)
                     .tenNganHang(request.getTenNganHang() != null ? request.getTenNganHang().trim() : null)
                     .soTaiKhoanNganHang(request.getSoTaiKhoanNganHang() != null ? request.getSoTaiKhoanNganHang().trim() : null)
                     .tenChuTaiKhoan(request.getTenChuTaiKhoan() != null ? request.getTenChuTaiKhoan().trim() : null)
@@ -213,26 +231,43 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
                     .build();
         }
 
-        // Xử lý tệp bằng cấp / CV upload nếu có
+        // Xử lý tệp bằng cấp / CV upload an toàn (whitelist đuôi tệp + MIME + dung lượng <= 10MB)
         String finalFileUrl = null;
         if (fileChungChi != null && !fileChungChi.isEmpty()) {
+            if (fileChungChi.getSize() > MAX_CV_BYTES) {
+                throw new IllegalArgumentException("Tệp bằng cấp / CV vượt quá dung lượng tối đa 10MB.");
+            }
+            String originalFileName = org.springframework.util.StringUtils.cleanPath(
+                    fileChungChi.getOriginalFilename() != null ? fileChungChi.getOriginalFilename() : "");
+            int dotIdx = originalFileName.lastIndexOf(".");
+            String ext = (dotIdx >= 0) ? originalFileName.substring(dotIdx).toLowerCase(Locale.ROOT) : "";
+            if (!ALLOWED_CV_EXTENSIONS.contains(ext)) {
+                throw new IllegalArgumentException("Chỉ chấp nhận tệp bằng cấp định dạng PDF, JPG, JPEG, PNG hoặc WEBP.");
+            }
+            String contentType = fileChungChi.getContentType();
+            if (contentType != null && !contentType.isBlank()
+                    && !ALLOWED_CV_MIME_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Định dạng nội dung tệp tải lên không hợp lệ.");
+            }
             try {
-                Path uploadDir = Paths.get("uploads", "cv");
+                Path uploadDir = Paths.get("uploads", "cv").toAbsolutePath().normalize();
                 if (!Files.exists(uploadDir)) {
                     Files.createDirectories(uploadDir);
                 }
-                String originalFileName = fileChungChi.getOriginalFilename();
-                String ext = (originalFileName != null && originalFileName.contains(".")) ?
-                        originalFileName.substring(originalFileName.lastIndexOf(".")) : ".pdf";
-                String uniqueFileName = UUID.randomUUID().toString() + ext;
-                Path targetLocation = uploadDir.resolve(uniqueFileName);
-                Files.copy(fileChungChi.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
+                String uniqueFileName = UUID.randomUUID() + ext;
+                Path targetLocation = uploadDir.resolve(uniqueFileName).normalize();
+                if (!targetLocation.startsWith(uploadDir)) {
+                    throw new IllegalArgumentException("Đường dẫn tệp không hợp lệ.");
+                }
+                try (InputStream inputStream = fileChungChi.getInputStream()) {
+                    Files.copy(inputStream, targetLocation, StandardCopyOption.REPLACE_EXISTING);
+                }
                 finalFileUrl = "/uploads/cv/" + uniqueFileName;
             } catch (IOException e) {
                 throw new RuntimeException("Không thể lưu tệp bằng cấp / CV: " + e.getMessage());
             }
         } else if (request.getLinkAnhChungChi() != null && !request.getLinkAnhChungChi().isBlank()) {
-            finalFileUrl = request.getLinkAnhChungChi().trim();
+            finalFileUrl = sanitizeHttpUrl(request.getLinkAnhChungChi(), "Link ảnh chứng chỉ");
         }
 
         HoSoGiangVien savedHoSo = hoSoGiangVienRepository.save(hoSo);
@@ -253,6 +288,15 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
         }
 
         return savedHoSo;
+    }
+
+    private String sanitizeHttpUrl(String rawUrl, String fieldLabel) {
+        if (rawUrl == null || rawUrl.isBlank()) return null;
+        String trimmed = rawUrl.trim();
+        if (trimmed.matches("^(https?://|/(?!/).+).+")) {
+            return trimmed;
+        }
+        throw new IllegalArgumentException(fieldLabel + " phải bắt đầu bằng http://, https:// hoặc đường dẫn nội bộ hợp lệ.");
     }
 
     private HoSoGiangVienKycResponse mapToResponse(HoSoGiangVien h) {

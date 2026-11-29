@@ -61,6 +61,7 @@ public class LopHocTrucTuyen {
     @Column(name = "lich_hoc_trong_tuan", length = 255)
     private String lichHocTrongTuan; // VD: T2-T4-T6 từ 19:30 - 21:00
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "link_phong_hoc", length = 500)
     private String linkPhongHoc;
 

@@ -123,21 +123,21 @@
 
         <!-- Authenticated State (Desktop: Full pills / Mobile: Compact avatar) -->
         <div id="nav-auth-user" class="hidden items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <!-- Admin Panel Button (chỉ hiện desktop lg) -->
+          <!-- Admin Panel Button (chỉ hiện desktop lg khi là ROLE_QUAN_TRI) -->
           <a id="nav-admin-link" th:href="@{/admin}"
-            class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-container text-on-primary font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
+            class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-container text-on-primary font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
             <span class="material-symbols-outlined text-[16px]">admin_panel_settings</span>
             <span>Quản Trị</span>
           </a>
-          <!-- Tutor Panel Button (chỉ hiện desktop lg) -->
+          <!-- Tutor Panel Button (chỉ hiện desktop lg khi là ROLE_GIANG_VIEN) -->
           <a id="nav-tutor-link" th:href="@{/tutor/dashboard}"
-            class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tertiary-container text-white font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
+            class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-tertiary-container text-white font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
             <span class="material-symbols-outlined text-[16px]">school</span>
             <span>Cổng Giảng Viên</span>
           </a>
-          <!-- Student Panel Button (chỉ hiện desktop lg) -->
+          <!-- Student Panel Button (chỉ hiện desktop lg khi là ROLE_HOC_VIEN) -->
           <a id="nav-student-link" th:href="@{/student/dashboard}"
-            class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-white font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
+            class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-white font-bold text-xs hover:opacity-90 shadow-xs whitespace-nowrap transition-all">
             <span class="material-symbols-outlined text-[16px]">space_dashboard</span>
             <span>Bàn Học Của Tôi</span>
           </a>
@@ -210,7 +210,7 @@
             <!-- Quick Actions in Drawer -->
             <div class="grid grid-cols-1 gap-2 mt-3 pt-3 border-t border-surface-container/60">
               <a id="drawer-student-link" th:href="@{/student/dashboard}"
-                class="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-xs">
+                class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-xs">
                 <span class="material-symbols-outlined text-[18px]">space_dashboard</span>
                 <span>Vào Bàn Học Của Tôi</span>
               </a>
@@ -352,8 +352,48 @@
         const navBecomeTutorLink = document.getElementById('nav-become-tutor-link');
         const drawerBecomeTutorLink = document.getElementById('drawer-become-tutor-link');
 
+        function togglePortalButton(el, show, visibleClass) {
+          if (!el) return;
+          if (show) {
+            el.classList.remove('hidden');
+            el.classList.add(visibleClass);
+          } else {
+            el.classList.remove(visibleClass);
+            el.classList.add('hidden');
+          }
+        }
+
+        function applyRoleButtons(roles) {
+          const hasRole = (roleTarget) => Array.isArray(roles) && roles.some(r => {
+            const roleName = typeof r === 'string' ? r : (r.tenVaiTro || r.authority || '');
+            return roleName === roleTarget;
+          });
+
+          const isAdmin = hasRole('ROLE_QUAN_TRI');
+          const isTutor = !isAdmin && hasRole('ROLE_GIANG_VIEN');
+          const isStudent = !isAdmin && !isTutor;
+
+          togglePortalButton(adminLink, isAdmin, 'lg:inline-flex');
+          togglePortalButton(drawerAdminLink, isAdmin, 'flex');
+          togglePortalButton(tutorLink, isTutor, 'lg:inline-flex');
+          togglePortalButton(drawerTutorLink, isTutor, 'flex');
+          togglePortalButton(studentLink, isStudent, 'lg:inline-flex');
+          togglePortalButton(drawerStudentLink, isStudent, 'flex');
+
+          if (navBecomeTutorLink) navBecomeTutorLink.classList.toggle('hidden', !isStudent);
+          if (drawerBecomeTutorLink) drawerBecomeTutorLink.classList.toggle('hidden', !isStudent);
+          if (drawerUserRole) {
+            drawerUserRole.textContent = isAdmin
+              ? 'Quản trị viên hệ thống'
+              : (isTutor ? 'Gia sư / Giảng viên' : 'Học viên');
+          }
+        }
+
         function setGuestUI() {
-          if (guestBox) guestBox.classList.remove('hidden');
+          if (guestBox) {
+            guestBox.classList.remove('hidden');
+            guestBox.classList.add('sm:flex');
+          }
           if (userBox) {
             userBox.classList.add('hidden');
             userBox.classList.remove('flex');
@@ -361,9 +401,12 @@
           if (drawerUserInfo) drawerUserInfo.classList.add('hidden');
           if (drawerGuestActions) drawerGuestActions.classList.remove('hidden');
           if (drawerUserActions) drawerUserActions.classList.add('hidden');
-          if (adminLink) adminLink.classList.add('hidden');
-          if (tutorLink) tutorLink.classList.add('hidden');
-          if (studentLink) studentLink.classList.add('hidden');
+          togglePortalButton(adminLink, false, 'lg:inline-flex');
+          togglePortalButton(tutorLink, false, 'lg:inline-flex');
+          togglePortalButton(studentLink, false, 'lg:inline-flex');
+          togglePortalButton(drawerAdminLink, false, 'flex');
+          togglePortalButton(drawerTutorLink, false, 'flex');
+          togglePortalButton(drawerStudentLink, false, 'flex');
           if (navBecomeTutorLink) navBecomeTutorLink.classList.remove('hidden');
           if (drawerBecomeTutorLink) drawerBecomeTutorLink.classList.remove('hidden');
         }
@@ -401,6 +444,7 @@
 
               if (guestBox && userBox) {
                 guestBox.classList.add('hidden');
+                guestBox.classList.remove('sm:flex');
                 userBox.classList.remove('hidden');
                 userBox.classList.add('flex');
 
@@ -416,54 +460,7 @@
                   if (drawerUserAvatar) drawerUserAvatar.textContent = firstLetter;
                 }
 
-                const roles = user.roles || [];
-                const hasRole = (roleTarget) => Array.isArray(roles) && roles.some(r => {
-                  const roleName = typeof r === 'string' ? r : (r.tenVaiTro || '');
-                  return roleName === roleTarget;
-                });
-
-                const isAdmin = hasRole('ROLE_QUAN_TRI');
-                const isTutor = hasRole('ROLE_GIANG_VIEN');
-
-                if (isAdmin) {
-                  // Admin quản trị tối cao: chỉ hiện cổng Quản Trị, ẩn triệt để cổng Giảng viên và nút Trở thành gia sư
-                  if (adminLink) {
-                    adminLink.classList.remove('hidden');
-                    adminLink.classList.add('lg:inline-flex');
-                  }
-                  if (drawerAdminLink) drawerAdminLink.classList.remove('hidden');
-                  if (tutorLink) tutorLink.classList.add('hidden');
-                  if (drawerTutorLink) drawerTutorLink.classList.add('hidden');
-                  if (navBecomeTutorLink) navBecomeTutorLink.classList.add('hidden');
-                  if (drawerBecomeTutorLink) drawerBecomeTutorLink.classList.add('hidden');
-                  if (drawerUserRole) drawerUserRole.textContent = "Quản trị viên hệ thống";
-                } else if (isTutor) {
-                  // Giảng viên: hiện cổng Giảng viên, ẩn nút Đăng ký làm gia sư
-                  if (adminLink) adminLink.classList.add('hidden');
-                  if (drawerAdminLink) drawerAdminLink.classList.add('hidden');
-                  if (tutorLink) {
-                    tutorLink.classList.remove('hidden');
-                    tutorLink.classList.add('lg:inline-flex');
-                  }
-                  if (drawerTutorLink) drawerTutorLink.classList.remove('hidden');
-                  if (navBecomeTutorLink) navBecomeTutorLink.classList.add('hidden');
-                  if (drawerBecomeTutorLink) drawerBecomeTutorLink.classList.add('hidden');
-                  if (drawerUserRole) drawerUserRole.textContent = "Gia sư / Giảng viên";
-                } else {
-                  // Học viên bình thường: có thể thấy nút Trở thành gia sư
-                  if (adminLink) adminLink.classList.add('hidden');
-                  if (drawerAdminLink) drawerAdminLink.classList.add('hidden');
-                  if (tutorLink) tutorLink.classList.add('hidden');
-                  if (drawerTutorLink) drawerTutorLink.classList.add('hidden');
-                  if (navBecomeTutorLink) navBecomeTutorLink.classList.remove('hidden');
-                  if (drawerBecomeTutorLink) drawerBecomeTutorLink.classList.remove('hidden');
-                  if (drawerUserRole) drawerUserRole.textContent = "Học viên";
-                }
-
-                if (studentLink) {
-                  studentLink.classList.remove('hidden');
-                  studentLink.classList.add('lg:inline-flex');
-                }
+                applyRoleButtons(user.roles || []);
 
                 // Đồng bộ lại họ tên & vai trò mới nhất từ /api/auth/me (tránh cache cũ trong localStorage)
                 fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
@@ -475,6 +472,7 @@
                     localStorage.setItem('studywithme_user', JSON.stringify({
                       id: me.id, userId: me.id, hoTen: me.hoTen, email: me.email, roles: freshRoles
                     }));
+                    applyRoleButtons(freshRoles);
                     if (me.hoTen) {
                       if (nameEl) nameEl.textContent = me.hoTen;
                       if (drawerUserName) drawerUserName.textContent = me.hoTen;
@@ -585,6 +583,7 @@
             return;
           }
 
+          const escNotif = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
           container.innerHTML = list.map(item => {
             const unreadClass = item.daDoc ? 'bg-white' : 'bg-primary/5 font-medium';
             const iconMap = {
@@ -596,18 +595,19 @@
               'TIN_NHAN_MOI': { icon: 'chat', color: 'text-brand-500 bg-brand-50' }
             };
             const meta = iconMap[item.loaiThongBao] || { icon: 'notifications', color: 'text-secondary bg-surface-container' };
+            const safeLink = (item.duongDanLienKet && /^(\/(?!\/)|https?:\/\/)/.test(item.duongDanLienKet)) ? item.duongDanLienKet : '';
 
             return `
-              <div onclick="handleNotificationClick(${item.id}, '${item.duongDanLienKet || ''}')" class="p-3.5 flex items-start gap-3 hover:bg-surface-container-low transition-colors cursor-pointer ${unreadClass}">
+              <div data-notif-id="${Number(item.id) || 0}" data-notif-link="${escNotif(safeLink)}" onclick="handleNotificationClick(this.dataset.notifId, this.dataset.notifLink)" class="p-3.5 flex items-start gap-3 hover:bg-surface-container-low transition-colors cursor-pointer ${unreadClass}">
                 <div class="w-8 h-8 rounded-full ${meta.color} flex items-center justify-center shrink-0 mt-0.5">
                   <span class="material-symbols-outlined text-[18px]">${meta.icon}</span>
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between gap-2">
-                    <h5 class="text-xs font-bold text-on-surface truncate">${item.tieuDe || 'Thông báo'}</h5>
-                    <span class="text-[10px] text-outline shrink-0">${item.thoiGianTaoFormatted || ''}</span>
+                    <h5 class="text-xs font-bold text-on-surface truncate">${escNotif(item.tieuDe || 'Thông báo')}</h5>
+                    <span class="text-[10px] text-outline shrink-0">${escNotif(item.thoiGianTaoFormatted || '')}</span>
                   </div>
-                  <p class="text-xs text-on-surface-variant mt-0.5 line-clamp-2 leading-relaxed">${item.noiDung || ''}</p>
+                  <p class="text-xs text-on-surface-variant mt-0.5 line-clamp-2 leading-relaxed">${escNotif(item.noiDung || '')}</p>
                 </div>
                 ${!item.daDoc ? '<span class="w-2 h-2 rounded-full bg-primary shrink-0 self-center"></span>' : ''}
               </div>

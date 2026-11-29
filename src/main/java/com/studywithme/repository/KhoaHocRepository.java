@@ -49,7 +49,8 @@ public interface KhoaHocRepository extends JpaRepository<KhoaHoc, Long> {
     @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung", "danhMuc"})
     Page<KhoaHoc> findByTrangThai(TrangThaiKhoaHoc trangThai, Pageable pageable);
 
-    @Query("SELECT k FROM KhoaHoc k WHERE k.trangThai = 'DA_XUAT_BAN' " +
+    @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung", "danhMuc"})
+    @Query("SELECT k FROM KhoaHoc k WHERE k.trangThai = com.studywithme.entity.enums.admin.TrangThaiKhoaHoc.DA_XUAT_BAN " +
            "AND (:keyword IS NULL OR LOWER(k.tieuDe) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
            "AND (:danhMucId IS NULL OR k.danhMuc.id = :danhMucId)")
     Page<KhoaHoc> timKiemKhoaHoc(@Param("keyword") String keyword, 
@@ -57,7 +58,7 @@ public interface KhoaHocRepository extends JpaRepository<KhoaHoc, Long> {
                                  Pageable pageable);
 
     @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung", "danhMuc"})
-    @Query("SELECT k FROM KhoaHoc k WHERE k.trangThai = 'DA_XUAT_BAN' " +
+    @Query("SELECT k FROM KhoaHoc k WHERE k.trangThai = com.studywithme.entity.enums.admin.TrangThaiKhoaHoc.DA_XUAT_BAN " +
            "AND (:keyword IS NULL OR LOWER(k.tieuDe) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(k.moTaChiTiet) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
            "AND (:danhMucId IS NULL OR k.danhMuc.id = :danhMucId OR k.danhMuc.danhMucCha.id = :danhMucId) " +
            "AND (:thePhanLoai IS NULL OR k.thePhanLoai = :thePhanLoai) " +
@@ -81,8 +82,17 @@ public interface KhoaHocRepository extends JpaRepository<KhoaHoc, Long> {
     List<KhoaHoc> findTop5ByOrderByTongSoHocVienDesc();
 
     @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung", "danhMuc"})
+    List<KhoaHoc> findTop5ByTrangThaiOrderByTongSoHocVienDesc(TrangThaiKhoaHoc trangThai);
+
+    @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung", "danhMuc"})
     List<KhoaHoc> findTop4ByDanhMucIdAndIdNotAndTrangThaiOrderByTongSoHocVienDesc(Long danhMucId, Long id, TrangThaiKhoaHoc trangThai);
 
     boolean existsByDanhMucId(Long danhMucId);
     long countByDanhMucId(Long danhMucId);
+
+    @Query("SELECT k.danhMuc.id, COUNT(k) FROM KhoaHoc k GROUP BY k.danhMuc.id")
+    List<Object[]> countKhoaHocGroupByDanhMucId();
+
+    @Query("SELECT k.id, k.tieuDe FROM KhoaHoc k WHERE k.id IN :ids")
+    List<Object[]> findIdAndTieuDeByIdIn(@Param("ids") java.util.Collection<Long> ids);
 }

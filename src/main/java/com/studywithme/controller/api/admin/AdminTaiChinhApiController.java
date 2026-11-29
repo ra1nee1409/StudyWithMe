@@ -8,7 +8,6 @@ import com.studywithme.dto.response.YeuCauRutTienResponse;
 import com.studywithme.entity.enums.admin.TrangThaiRutTien;
 import com.studywithme.service.AdminTaiChinhService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -87,8 +86,17 @@ public class AdminTaiChinhApiController {
     public ResponseEntity<ApiResponse<List<com.studywithme.dto.response.DongTienGiaoDichDto>>> layDanhSachDongTien(
             @RequestParam(required = false) String loai,
             @RequestParam(required = false) String phanLoai,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
         var data = adminTaiChinhService.layDanhSachDongTien(loai, phanLoai, keyword);
+        if (page != null || size != null) {
+            int safePage = page != null ? Math.max(page, 0) : 0;
+            int safeSize = size != null ? Math.min(Math.max(size, 1), 100) : 20;
+            int from = Math.min(safePage * safeSize, data.size());
+            int to = Math.min(from + safeSize, data.size());
+            data = data.subList(from, to);
+        }
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách dòng tiền hệ thống thành công", data));
     }
 

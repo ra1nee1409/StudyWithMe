@@ -267,14 +267,14 @@
 
               <button type="button" th:data-id="${course.id}" th:data-title="${course.tieuDe}"
                 th:data-price="${course.giaKhuyenMai != null ? course.giaKhuyenMai : course.giaGoc}"
-                th:data-thumb="${course.anhDaiDien ?: '/images/course-default.jpg'}"
+                th:data-thumb="${course.anhDaiDien ?: '/images/logo.png'}"
                 onclick="addCurrentCourseToCart(this)"
                 class="w-full py-3 px-4 rounded-2xl bg-surface-container-low text-primary font-bold text-xs text-center flex items-center justify-center gap-2 hover:bg-primary/10 transition-all border border-primary/20">
                 <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
                 <span>Thêm Vào Giỏ Hàng</span>
               </button>
 
-              <a th:href="@{/#tim-gia-su}"
+              <a th:href="@{/gia-su}"
                 class="w-full py-2.5 px-4 rounded-2xl bg-surface-container text-on-surface font-semibold text-xs text-center flex items-center justify-center gap-2 hover:bg-surface-container-high transition-all">
                 <span class="material-symbols-outlined text-[18px]">support_agent</span>
                 <span>Yêu Cầu Gia Sư Kèm 1-1</span>

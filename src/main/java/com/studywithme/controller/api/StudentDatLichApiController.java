@@ -116,8 +116,15 @@ public class StudentDatLichApiController {
             @RequestBody Map<String, Object> body,
             Principal principal) {
         NguoiDung student = getUserFromPrincipal(principal);
-        int soSao = body.containsKey("soSao") ? Integer.parseInt(body.get("soSao").toString()) : 5;
-        String nhanXet = body.containsKey("nhanXet") ? body.get("nhanXet").toString() : "";
+        int soSao = 5;
+        if (body != null && body.get("soSao") != null) {
+            try {
+                soSao = Integer.parseInt(body.get("soSao").toString().trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Số sao đánh giá phải là số nguyên từ 1 đến 5.");
+            }
+        }
+        String nhanXet = (body != null && body.get("nhanXet") != null) ? body.get("nhanXet").toString() : "";
         DatLich1k1 caHoc = datLich1k1Service.danhGiaCaHoc(student.getId(), id, soSao, nhanXet);
         return ResponseEntity.ok(ApiResponse.success("Cảm ơn bạn đã gửi đánh giá buổi học!", DatLich1k1Dto.fromEntity(caHoc)));
     }

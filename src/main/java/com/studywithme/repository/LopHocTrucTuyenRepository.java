@@ -6,8 +6,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -16,6 +19,10 @@ public interface LopHocTrucTuyenRepository extends JpaRepository<LopHocTrucTuyen
     @Override
     @EntityGraph(attributePaths = {"danhMuc", "giangVien", "giangVien.nguoiDung"})
     List<LopHocTrucTuyen> findAll();
+
+    @Override
+    @EntityGraph(attributePaths = {"danhMuc", "giangVien", "giangVien.nguoiDung"})
+    Page<LopHocTrucTuyen> findAll(Pageable pageable);
 
     @EntityGraph(attributePaths = {"danhMuc"})
     List<LopHocTrucTuyen> findByGiangVienId(Long giangVienId);
@@ -34,4 +41,16 @@ public interface LopHocTrucTuyenRepository extends JpaRepository<LopHocTrucTuyen
 
     @EntityGraph(attributePaths = {"danhMuc", "giangVien", "giangVien.nguoiDung"})
     List<LopHocTrucTuyen> findByGiangVienIdAndTrangThaiOrderByNgayTaoDesc(Long giangVienId, TrangThaiLopHoc trangThai);
+
+    @EntityGraph(attributePaths = {"danhMuc", "giangVien", "giangVien.nguoiDung"})
+    List<LopHocTrucTuyen> findTop5ByOrderByNgayTaoDesc();
+
+    @Query("SELECT l.giangVien.id, COUNT(l) FROM LopHocTrucTuyen l GROUP BY l.giangVien.id")
+    List<Object[]> countGroupByGiangVienId();
+
+    @Query("SELECT l.danhMuc.id, COUNT(l) FROM LopHocTrucTuyen l GROUP BY l.danhMuc.id")
+    List<Object[]> countLopHocGroupByDanhMucId();
+
+    @Query("SELECT l.id, l.tieuDeLop FROM LopHocTrucTuyen l WHERE l.id IN :ids")
+    List<Object[]> findIdAndTieuDeByIdIn(@Param("ids") Collection<Long> ids);
 }

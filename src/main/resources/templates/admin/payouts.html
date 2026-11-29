@@ -251,7 +251,13 @@
                     <div class="flex items-center justify-center gap-2">
                       <!-- Nút Xác nhận chuyển tiền -->
                       <button type="button"
-                              th:attr="onclick='openApproveModal(' + ${yc.id} + ', \'' + ${yc.tenGiangVien} + '\', \'' + ${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'} + '\', \'' + ${yc.tenNganHang} + '\', \'' + ${yc.soTaiKhoan} + '\', \'' + ${yc.tenChuTaiKhoan} + '\')'"
+                              th:data-id="${yc.id}"
+                              th:data-tutor="${yc.tenGiangVien}"
+                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
+                              th:data-bank="${yc.tenNganHang}"
+                              th:data-account="${yc.soTaiKhoan}"
+                              th:data-owner="${yc.tenChuTaiKhoan}"
+                              onclick="openApproveModal(this.dataset.id, this.dataset.tutor, this.dataset.amount, this.dataset.bank, this.dataset.account, this.dataset.owner)"
                               class="px-3 py-1.5 rounded-lg bg-status-success text-white font-bold hover:bg-status-success/90 transition-all flex items-center gap-1 shadow-sm">
                         <span class="material-symbols-outlined text-[16px]">check</span>
                         <span>Đã chuyển tiền</span>
@@ -259,7 +265,10 @@
 
                       <!-- Nút Từ chối hoàn tiền -->
                       <button type="button"
-                              th:attr="onclick='openRejectModal(' + ${yc.id} + ', \'' + ${yc.tenGiangVien} + '\', \'' + ${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'} + '\')'"
+                              th:data-id="${yc.id}"
+                              th:data-tutor="${yc.tenGiangVien}"
+                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
+                              onclick="openRejectModal(this.dataset.id, this.dataset.tutor, this.dataset.amount)"
                               class="px-3 py-1.5 rounded-lg bg-status-error/10 text-status-error border border-status-error/20 font-bold hover:bg-status-error hover:text-white transition-all flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">close</span>
                         <span>Từ chối</span>

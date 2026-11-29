@@ -39,7 +39,7 @@
       <div class="flex items-center gap-2 pl-2 border-l border-surface-container">
         <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-primary/20">
           <img th:if="${currentUserAvatar != null and !currentUserAvatar.isEmpty()}" th:src="${currentUserAvatar}" alt="Avatar" class="w-full h-full object-cover">
-          <span th:unless="${currentUserAvatar != null and !currentUserAvatar.isEmpty()}" th:text="${#strings.substring(currentUserName, 0, 1)}">U</span>
+          <span th:unless="${currentUserAvatar != null and !currentUserAvatar.isEmpty()}" th:text="${currentUserName != null and !currentUserName.isEmpty() ? #strings.substring(currentUserName, 0, 1) : 'U'}">U</span>
         </div>
         <div class="hidden lg:block text-left">
           <span class="text-xs font-bold text-on-surface block leading-tight truncate max-w-[120px]" th:text="${currentUserName}">Tên người dùng</span>
@@ -285,6 +285,22 @@
     let activeTargetAvatar = '';
     let stompClient = null;
     let activeSubscription = null;
+    let activeSeenSubscription = null;
+
+    function onMessageReceived(message) {
+      if (!message) return;
+      if (activeConvId && String(message.cuocTroChuyenId) === String(activeConvId)) {
+        return;
+      }
+      fetch('/api/chat/conversations')
+        .then(res => res.json())
+        .then(data => {
+          if (data.thanhCong && Array.isArray(data.duLieu)) {
+            updateConversationListUi(data.duLieu);
+          }
+        })
+        .catch(() => {});
+    }
 
     // Khởi tạo trang
     document.addEventListener('DOMContentLoaded', () => {
@@ -311,6 +327,16 @@
         } else if (activeTargetUserId) {
           // Trường hợp chuyển hướng từ trang gia sư
           loadMessages(activeConvId);
+        }
+      } else {
+        const stream = document.getElementById('messageStream');
+        if (stream) {
+          stream.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center text-on-surface-variant/70 py-12">
+              <span class="material-symbols-outlined text-5xl mb-2 text-primary/40">forum</span>
+              <p class="text-sm font-bold text-on-surface">Chưa có cuộc trò chuyện nào được chọn</p>
+              <p class="text-xs mt-1">Chọn một cuộc trò chuyện ở bên trái hoặc nhắn tin trực tiếp từ trang hồ sơ gia sư.</p>
+            </div>`;
         }
       }
     });
@@ -349,6 +375,9 @@
       if (activeSubscription) {
         activeSubscription.unsubscribe();
       }
+      if (activeSeenSubscription) {
+        activeSeenSubscription.unsubscribe();
+      }
 
       activeSubscription = stompClient.subscribe(`/topic/conversations/${convId}`, (msg) => {
         const message = JSON.parse(msg.body);
@@ -361,7 +390,7 @@
       });
 
       // Lắng nghe sự kiện đã xem (Seen)
-      stompClient.subscribe(`/topic/conversations/${convId}/seen`, (msg) => {
+      activeSeenSubscription = stompClient.subscribe(`/topic/conversations/${convId}/seen`, (msg) => {
         const data = JSON.parse(msg.body);
         if (data.readerId != currentUserId) {
           const seenLabels = document.querySelectorAll('.seen-status-label');
@@ -381,12 +410,13 @@
 
       // Cập nhật giao diện header
       document.getElementById('partnerNameTitle').innerText = targetName || 'Người dùng';
-      const avText = document.getElementById('partnerAvatarText');
       const avCont = document.getElementById('partnerAvatarContainer');
-      if (targetAvatar && targetAvatar.trim().length > 0) {
-        avCont.innerHTML = `<img src="${targetAvatar}" alt="Avatar" class="w-full h-full object-cover">`;
+      const safeAvatar = (targetAvatar && /^(https?:\/\/|\/(?!\/))/.test(targetAvatar.trim())) ? targetAvatar.trim() : '';
+      if (safeAvatar) {
+        avCont.innerHTML = `<img src="${escapeHtml(safeAvatar)}" alt="Avatar" class="w-full h-full object-cover">`;
       } else {
-        avCont.innerHTML = `<span>${(targetName && targetName.length > 0) ? targetName.substring(0, 1) : 'U'}</span>`;
+        const initial = (targetName && targetName.length > 0) ? targetName.substring(0, 1) : 'U';
+        avCont.innerHTML = `<span>${escapeHtml(initial)}</span>`;
       }
 
       // Đánh dấu active item trong danh sách
@@ -473,22 +503,28 @@
               <span class="p-1.5 rounded-lg bg-primary/10 text-primary material-symbols-outlined text-lg">event_available</span>
               <div>
                 <span class="text-[10px] font-bold text-primary uppercase tracking-wider block">Thẻ Đề Xuất Ca Học 1-1</span>
-                <h5 class="text-xs font-bold text-on-surface">${monHoc}</h5>
+                <h5 class="text-xs font-bold text-on-surface">${escapeHtml(monHoc)}</h5>
               </div>
             </div>
             <div class="space-y-1.5 text-xs text-on-surface-variant mb-3">
               <div class="flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[15px] text-primary">schedule</span>
-                <span>${gioHoc}</span>
+                <span>${escapeHtml(gioHoc)}</span>
               </div>
               <div class="flex items-center gap-1.5 font-bold text-tertiary-container">
                 <span class="material-symbols-outlined text-[15px]">payments</span>
-                <span>${hocPhi}</span>
+                <span>${escapeHtml(hocPhi)}</span>
               </div>
-              ${ghiChu ? `<p class="text-[11px] bg-surface-container-low p-2 rounded-lg mt-1 italic">"${ghiChu}"</p>` : ''}
+              ${ghiChu ? `<p class="text-[11px] bg-surface-container-low p-2 rounded-lg mt-1 italic">"${escapeHtml(ghiChu)}"</p>` : ''}
             </div>
             ${!isMe ? `
-              <button onclick="chapNhanDeXuatCaHoc('${giangVienId}', '${d.thoiGianBatDau}', '${d.thoiGianKetThuc}', '${d.hocPhi}', '${monHoc}')" 
+              <button type="button"
+                      data-gv-id="${escapeHtml(String(giangVienId ?? ''))}"
+                      data-bat-dau="${escapeHtml(String(d.thoiGianBatDau ?? ''))}"
+                      data-ket-thuc="${escapeHtml(String(d.thoiGianKetThuc ?? ''))}"
+                      data-hoc-phi="${escapeHtml(String(d.hocPhi ?? 0))}"
+                      data-mon-hoc="${escapeHtml(monHoc)}"
+                      onclick="chapNhanDeXuatCaHoc(this.dataset.gvId, this.dataset.batDau, this.dataset.ketThuc, this.dataset.hocPhi, this.dataset.monHoc)" 
                       class="w-full py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
                 <span class="material-symbols-outlined text-[15px]">check_circle</span>
                 <span>Chấp nhận & Đặt ca ngay</span>
@@ -507,17 +543,18 @@
           </div>`;
       }
 
+      const senderInitial = (msg.tenNguoiGui && msg.tenNguoiGui.length > 0) ? escapeHtml(msg.tenNguoiGui.substring(0, 1)) : 'U';
       const msgHtml = `
         <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
           <div class="flex items-end gap-2 max-w-[85%] sm:max-w-[75%] ${isMe ? 'flex-row-reverse' : 'flex-row'}">
             ${!isMe ? `
               <div class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] shrink-0 overflow-hidden mb-1">
-                <span>${(msg.tenNguoiGui && msg.tenNguoiGui.length > 0) ? msg.tenNguoiGui.substring(0, 1) : 'U'}</span>
+                <span>${senderInitial}</span>
               </div>` : ''}
             ${innerContent}
           </div>
           <div class="flex items-center gap-1 text-[10px] text-on-surface-variant/70 mt-1 px-1">
-            <span>${timeStr}</span>
+            <span>${escapeHtml(timeStr)}</span>
             ${isMe ? `<span class="seen-status-label">${msg.daDoc ? '• Đã xem' : '• Đã gửi'}</span>` : ''}
           </div>
         </div>`;

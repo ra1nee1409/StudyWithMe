@@ -104,7 +104,7 @@
                 class="filter-btn px-4 py-2 rounded-xl text-xs font-medium text-on-surface-variant bg-surface-card hover:bg-surface-container border border-surface-container/40 transition-all">
           Cần thanh toán ký quỹ (<span th:text="${choThanhToan}">0</span>)
         </button>
-        <button type="button" onclick="locCaHoc('DA_THANH_TOAN_KY_QUY', this)"
+        <button type="button" onclick="locCaHoc('DA_THANH_TOAN_KY_QUY,DANG_DIEN_RA', this)"
                 class="filter-btn px-4 py-2 rounded-xl text-xs font-medium text-on-surface-variant bg-surface-card hover:bg-surface-container border border-surface-container/40 transition-all">
           Đã ký quỹ (<span th:text="${daKyQuy}">0</span>)
         </button>
@@ -438,9 +438,10 @@
       btn.classList.add('bg-primary', 'text-white');
 
       const cards = document.querySelectorAll('.ca-hoc-card');
+      const allowed = status === 'all' ? null : status.split(',');
       cards.forEach(c => {
         const cStatus = c.getAttribute('data-status');
-        if (status === 'all' || cStatus === status) {
+        if (!allowed || allowed.includes(cStatus)) {
           c.classList.remove('hidden');
         } else {
           c.classList.add('hidden');

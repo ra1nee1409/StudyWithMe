@@ -877,10 +877,15 @@
       }
     });
 
+    function getSafeRedirectUrl() {
+      const redirectUrl = new URLSearchParams(window.location.search).get('redirect');
+      return (redirectUrl && redirectUrl.startsWith('/') && !redirectUrl.startsWith('//')) ? redirectUrl : '/';
+    }
+
     function switchToRegister(updateUrl = true) {
       container.classList.add('active');
       if (updateUrl && window.history.pushState) {
-        window.history.pushState({ mode: 'register' }, '', '/register');
+        window.history.pushState({ mode: 'register' }, '', '/register' + window.location.search);
         document.title = 'Đăng ký tài khoản - StudyWithMe';
       }
     }
@@ -888,7 +893,7 @@
     function switchToLogin(updateUrl = true) {
       container.classList.remove('active');
       if (updateUrl && window.history.pushState) {
-        window.history.pushState({ mode: 'login' }, '', '/login');
+        window.history.pushState({ mode: 'login' }, '', '/login' + window.location.search);
         document.title = 'Đăng nhập tài khoản - StudyWithMe';
       }
     }
@@ -976,12 +981,7 @@
           alertBox.classList.remove('hidden');
 
           setTimeout(() => {
-            const redirectUrl = new URLSearchParams(window.location.search).get('redirect');
-            if (redirectUrl) {
-              window.location.href = redirectUrl;
-            } else {
-              window.location.href = '/';
-            }
+            window.location.href = getSafeRedirectUrl();
           }, 600);
         } else {
           alertBox.className = "alert-banner alert-error";
@@ -1103,8 +1103,7 @@
                   roles: roles
                 }));
                 setTimeout(() => {
-                  const redirectUrl = new URLSearchParams(window.location.search).get('redirect');
-                  window.location.href = redirectUrl || '/';
+                  window.location.href = getSafeRedirectUrl();
                 }, 800);
                 return;
               }
@@ -1131,7 +1130,7 @@
               emailFb.style.display = 'block';
               emailFb.style.color = '#ef4444';
               emailFb.dataset.exists = 'true';
-              emailFb.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> ' + errMsg;
+              emailFb.textContent = errMsg;
             }
             emailInput.focus();
           }

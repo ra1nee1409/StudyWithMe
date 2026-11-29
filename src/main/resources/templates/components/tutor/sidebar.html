@@ -125,15 +125,14 @@
         <span>Đăng xuất</span>
       </button>
     </div>
+    <script th:inline="javascript">
+      function handleTutorLogout() {
+        localStorage.removeItem('studywithme_token');
+        localStorage.removeItem('studywithme_user');
+        document.cookie = "studywithme_token=; path=/; max-age=0";
+        window.location.href = '/login';
+      }
+    </script>
   </aside>
-
-  <script th:inline="javascript">
-    function handleTutorLogout() {
-      localStorage.removeItem('studywithme_token');
-      localStorage.removeItem('studywithme_user');
-      document.cookie = "studywithme_token=; path=/; max-age=0";
-      window.location.href = '/login';
-    }
-  </script>
 </body>
 </html>

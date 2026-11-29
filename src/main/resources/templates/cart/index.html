@@ -174,15 +174,17 @@
       let total = 0;
       let html = '';
 
+      const escCart = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       cart.forEach((item, index) => {
         total += (item.price || 0);
+        const safeThumb = (item.thumbnail && /^(https?:\/\/|\/(?!\/))/.test(item.thumbnail)) ? item.thumbnail : '/images/logo.png';
         html += `
           <div class="bg-surface-container-lowest border border-surface-container rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm hover:border-primary/40 transition-colors">
             <div class="flex items-center gap-4">
-              <img src="${item.thumbnail || '/images/course-default.jpg'}" alt="${item.title}" class="w-20 h-16 sm:w-24 sm:h-20 rounded-xl object-cover border border-surface-container shrink-0">
+              <img src="${escCart(safeThumb)}" alt="${escCart(item.title)}" class="w-20 h-16 sm:w-24 sm:h-20 rounded-xl object-cover border border-surface-container shrink-0">
               <div class="space-y-1">
                 <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">Khóa Học Video</span>
-                <h3 class="font-bold text-sm sm:text-base text-on-surface line-clamp-2">${item.title}</h3>
+                <h3 class="font-bold text-sm sm:text-base text-on-surface line-clamp-2">${escCart(item.title)}</h3>
                 <span class="text-xs text-on-surface-variant flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-status-success">verified</span>
                   Truy cập học trọn đời

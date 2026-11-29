@@ -1,7 +1,6 @@
 package com.studywithme.service.impl;
 
 import com.studywithme.dto.response.*;
-import com.studywithme.entity.DanhMuc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LopHocTrucTuyen;
@@ -13,6 +12,7 @@ import com.studywithme.entity.enums.shared.TrangThaiThanhToan;
 import com.studywithme.repository.*;
 import com.studywithme.service.AdminThongKeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,22 +20,25 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class AdminThongKeServiceImpl implements AdminThongKeService {
+
+    private static final Pattern CAP1_PATTERN = Pattern.compile("(?u)\\blớp\\s*[1-5]\\b");
+    private static final Pattern CAP2_PATTERN = Pattern.compile("(?u)\\blớp\\s*[6-9]\\b");
 
     private final DonHangRepository donHangRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final YeuCauRutTienRepository yeuCauRutTienRepository;
-    private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
-    private final DanhMucRepository danhMucRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final DangKyLopHocRepository dangKyLopHocRepository;
 
@@ -59,15 +62,19 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
         // 4. KPI Chờ duyệt
         long hoSoChoDuyet = hoSoGiangVienRepository.countByTrangThaiDuyet(TrangThaiGiangVien.CHO_DUYET);
         long lenhRutTienChoDuyet = yeuCauRutTienRepository.countByTrangThai(TrangThaiRutTien.CHO_XU_LY);
-        long tongYeuCauChoDuyet = hoSoChoDuyet + lenhRutTienChoDuyet;
+        long khoaHocChoDuyet = khoaHocRepository.countByTrangThai(TrangThaiKhoaHoc.CHO_DUYET);
+        long tongYeuCauChoDuyet = hoSoChoDuyet + lenhRutTienChoDuyet + khoaHocChoDuyet;
 
-        // 5. Top Gia sư nổi bật & được đặt học nhiều nhất
+        // 5. Top Gia sư nổi bật & được đặt học nhiều nhất (gom đếm bằng 2 câu GROUP BY thay vì 2N truy vấn)
         List<HoSoGiangVien> tutors = hoSoGiangVienRepository
-                .findByTrangThaiDuyetOrderByNgayTaoDesc(TrangThaiGiangVien.DA_DUYET);
-        List<TopGiaSuDto> topGiaSuDtos = new ArrayList<>();
+                .findByTrangThaiDuyet(TrangThaiGiangVien.DA_DUYET, Pageable.unpaged())
+                .getContent();
+        Map<Long, Long> soCaHocTheoGv = toCountMap(lopHocTrucTuyenRepository.countGroupByGiangVienId());
+        Map<Long, Long> soHocVienTheoGv = toCountMap(dangKyLopHocRepository.countGroupByGiangVienId());
+        List<TopGiaSuDto> topGiaSuDtos = new ArrayList<>(tutors.size());
         for (HoSoGiangVien gv : tutors) {
-            long soCaHoc = lopHocTrucTuyenRepository.countByGiangVienId(gv.getId());
-            long soHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(gv.getId());
+            long soCaHoc = soCaHocTheoGv.getOrDefault(gv.getId(), 0L);
+            long soHocVien = soHocVienTheoGv.getOrDefault(gv.getId(), 0L);
             String hoTen = gv.getNguoiDung() != null ? gv.getNguoiDung().getHoTen() : "Gia sư";
             String email = gv.getNguoiDung() != null ? gv.getNguoiDung().getEmail() : "";
             String sdt = gv.getNguoiDung() != null ? gv.getNguoiDung().getSoDienThoai() : "";
@@ -95,12 +102,14 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
             topGiaSuDtos = new ArrayList<>(topGiaSuDtos.subList(0, 5));
         }
 
-        // 6. Danh sách Ca học 1-1 mới nhất
-        List<LopHocTrucTuyen> allLop = lopHocTrucTuyenRepository.findAll();
-        allLop.sort(Comparator.comparing(LopHocTrucTuyen::getNgayTao, Comparator.nullsLast(Comparator.reverseOrder())));
-        List<CaHoc1k1DashboardDto> caHocDtos = new ArrayList<>();
-        for (int i = 0; i < Math.min(5, allLop.size()); i++) {
-            LopHocTrucTuyen lop = allLop.get(i);
+        // 6. Danh sách 5 Ca học 1-1 mới nhất (lấy TOP 5 trực tiếp từ DB thay vì findAll)
+        List<LopHocTrucTuyen> topLop = lopHocTrucTuyenRepository.findTop5ByOrderByNgayTaoDesc();
+        Map<Long, Long> soHvTheoLop = topLop.isEmpty()
+                ? Map.of()
+                : toCountMap(dangKyLopHocRepository.countGroupByLopHocIdIn(
+                        topLop.stream().map(LopHocTrucTuyen::getId).toList()));
+        List<CaHoc1k1DashboardDto> caHocDtos = new ArrayList<>(topLop.size());
+        for (LopHocTrucTuyen lop : topLop) {
             String tenGv = (lop.getGiangVien() != null && lop.getGiangVien().getNguoiDung() != null)
                     ? lop.getGiangVien().getNguoiDung().getHoTen()
                     : "Gia sư";
@@ -108,7 +117,7 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
                     ? lop.getGiangVien().getNguoiDung().getEmail()
                     : "";
             String tenDm = lop.getDanhMuc() != null ? lop.getDanhMuc().getTenDanhMuc() : "Tổng hợp";
-            int soHv = (int) dangKyLopHocRepository.countByLopHocId(lop.getId());
+            int soHv = soHvTheoLop.getOrDefault(lop.getId(), 0L).intValue();
 
             caHocDtos.add(CaHoc1k1DashboardDto.builder()
                     .id(lop.getId())
@@ -126,11 +135,13 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
                     .build());
         }
 
-        // 7. Top Khóa học (giữ lại hỗ trợ)
-        List<KhoaHoc> topKhoaHocEntities = khoaHocRepository.findTop5ByOrderByTongSoHocVienDesc();
+        // 7. Top Khóa học đã xuất bản
+        List<KhoaHoc> topKhoaHocEntities = khoaHocRepository.findTop5ByTrangThaiOrderByTongSoHocVienDesc(TrangThaiKhoaHoc.DA_XUAT_BAN);
         List<TopKhoaHocDto> topKhoaHocDtos = new ArrayList<>();
         for (KhoaHoc k : topKhoaHocEntities) {
-            BigDecimal giaHienTai = k.getGiaKhuyenMai() != null ? k.getGiaKhuyenMai() : k.getGiaGoc();
+            BigDecimal giaHienTai = k.getGiaKhuyenMai() != null
+                    ? k.getGiaKhuyenMai()
+                    : (k.getGiaGoc() != null ? k.getGiaGoc() : BigDecimal.ZERO);
             int soHocVien = k.getTongSoHocVien() != null ? k.getTongSoHocVien() : 0;
             BigDecimal doanhThuUocTinh = giaHienTai.multiply(BigDecimal.valueOf(soHocVien));
 
@@ -192,20 +203,24 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
     @Override
     @Transactional(readOnly = true)
     public DoanhThuThangResponse layDoanhThuTheoNam(Integer nam) {
-        int targetYear = (nam != null && nam > 2000) ? nam : LocalDate.now().getYear();
-        List<DoanhThuThangResponse.ThangDoanhThu> danhSachThang = new ArrayList<>();
-        BigDecimal tongDoanhThuNam = BigDecimal.ZERO;
+        int targetYear = (nam != null && nam >= 2000 && nam <= 2100) ? nam : LocalDate.now().getYear();
+        LocalDateTime startOfYear = LocalDate.of(targetYear, 1, 1).atStartOfDay();
+        LocalDateTime startOfNextYear = LocalDate.of(targetYear + 1, 1, 1).atStartOfDay();
 
-        for (int m = 1; m <= 12; m++) {
-            YearMonth ym = YearMonth.of(targetYear, m);
-            LocalDateTime start = ym.atDay(1).atStartOfDay();
-            LocalDateTime end = ym.atEndOfMonth().atTime(23, 59, 59);
-
-            BigDecimal dt = donHangRepository.sumDoanhThuKhoangThoiGian(TrangThaiThanhToan.DA_THANH_TOAN, start, end);
-            if (dt == null) {
-                dt = BigDecimal.ZERO;
+        Map<Integer, BigDecimal> doanhThuTheoThang = new HashMap<>();
+        for (Object[] row : donHangRepository.sumDoanhThuTheoThang(
+                TrangThaiThanhToan.DA_THANH_TOAN, startOfYear, startOfNextYear)) {
+            if (row[0] != null) {
+                int month = ((Number) row[0]).intValue();
+                BigDecimal amount = row[1] != null ? (BigDecimal) row[1] : BigDecimal.ZERO;
+                doanhThuTheoThang.put(month, amount);
             }
+        }
 
+        List<DoanhThuThangResponse.ThangDoanhThu> danhSachThang = new ArrayList<>(12);
+        BigDecimal tongDoanhThuNam = BigDecimal.ZERO;
+        for (int m = 1; m <= 12; m++) {
+            BigDecimal dt = doanhThuTheoThang.getOrDefault(m, BigDecimal.ZERO);
             tongDoanhThuNam = tongDoanhThuNam.add(dt);
             danhSachThang.add(DoanhThuThangResponse.ThangDoanhThu.builder()
                     .thang(m)
@@ -234,7 +249,7 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
         long countCap3 = 0;
         long countNgoaiNgu = 0;
 
-        List<KhoaHoc> allKhoaHoc = khoaHocRepository.findAll();
+        List<KhoaHoc> allKhoaHoc = khoaHocRepository.findByTrangThaiOrderByNgayTaoDesc(TrangThaiKhoaHoc.DA_XUAT_BAN);
         for (KhoaHoc k : allKhoaHoc) {
             int students = (k.getTongSoHocVien() != null && k.getTongSoHocVien() > 0) ? k.getTongSoHocVien() : 1;
             String textToSearch = (k.getTieuDe() + " " + (k.getThePhanLoai() != null ? k.getThePhanLoai() : ""))
@@ -252,14 +267,11 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
             if (textToSearch.contains("ielts") || textToSearch.contains("toeic") || textToSearch.contains("tiếng anh")
                     || textToSearch.contains("ngoại ngữ")) {
                 countNgoaiNgu += students;
-            } else if (textToSearch.contains("tiểu học") || textToSearch.contains("lớp 1")
-                    || textToSearch.contains("lớp 2")
-                    || textToSearch.contains("lớp 3") || textToSearch.contains("lớp 4")
-                    || textToSearch.contains("lớp 5") || textToSearch.contains("cấp 1")) {
+            } else if (textToSearch.contains("tiểu học") || textToSearch.contains("cấp 1")
+                    || CAP1_PATTERN.matcher(textToSearch).find()) {
                 countCap1 += students;
-            } else if (textToSearch.contains("thcs") || textToSearch.contains("lớp 6") || textToSearch.contains("lớp 7")
-                    || textToSearch.contains("lớp 8") || textToSearch.contains("lớp 9")
-                    || textToSearch.contains("cấp 2") || textToSearch.contains("vào 10")) {
+            } else if (textToSearch.contains("thcs") || textToSearch.contains("cấp 2")
+                    || textToSearch.contains("vào 10") || CAP2_PATTERN.matcher(textToSearch).find()) {
                 countCap2 += students;
             } else {
                 // Mặc định hoặc Cấp 3 / THPT
@@ -277,7 +289,7 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
             tyLeCap1 = round((double) countCap1 * 100 / tongLuot);
             tyLeCap2 = round((double) countCap2 * 100 / tongLuot);
             tyLeCap3 = round((double) countCap3 * 100 / tongLuot);
-            tyLeNgoaiNgu = round(100.0 - (tyLeCap1 + tyLeCap2 + tyLeCap3));
+            tyLeNgoaiNgu = countNgoaiNgu > 0 ? Math.max(0.0, round(100.0 - (tyLeCap1 + tyLeCap2 + tyLeCap3))) : 0.0;
         }
 
         List<TyLeDanhMucResponse.NhomDanhMucItem> danhSachTyLe = new ArrayList<>();
@@ -317,6 +329,16 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
                 .tongLuotHocVien(tongLuot)
                 .danhSachTyLe(danhSachTyLe)
                 .build();
+    }
+
+    private Map<Long, Long> toCountMap(List<Object[]> rows) {
+        Map<Long, Long> result = new HashMap<>();
+        for (Object[] row : rows) {
+            if (row[0] != null) {
+                result.put(((Number) row[0]).longValue(), row[1] != null ? ((Number) row[1]).longValue() : 0L);
+            }
+        }
+        return result;
     }
 
     private double round(double value) {

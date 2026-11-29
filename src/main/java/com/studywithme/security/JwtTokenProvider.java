@@ -81,7 +81,7 @@ public class JwtTokenProvider {
                     .build()
                     .parseSignedClaims(authToken);
             return true;
-        } catch (SecurityException | MalformedJwtException ex) {
+        } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException ex) {
             logger.error("Token JWT không hợp lệ: {}", ex.getMessage());
         } catch (ExpiredJwtException ex) {
             logger.error("Token JWT đã hết hạn: {}", ex.getMessage());

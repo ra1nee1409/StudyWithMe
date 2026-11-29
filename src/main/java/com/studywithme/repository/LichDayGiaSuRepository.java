@@ -9,9 +9,14 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface LichDayGiaSuRepository extends JpaRepository<LichDayGiaSu, Long> {
+
+    @Override
+    @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung"})
+    Optional<LichDayGiaSu> findById(Long id);
 
     @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung"})
     List<LichDayGiaSu> findByGiangVienIdOrderByGioBatDauAsc(Long giangVienId);

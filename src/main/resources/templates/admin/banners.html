@@ -342,8 +342,8 @@
           <!-- Thumbnail -->
           <td class="py-3 px-4">
             <div class="w-44 h-20 rounded-xl bg-surface-container overflow-hidden border border-surface-container/60 shadow-xs group relative">
-              <img src="${b.linkAnhBanner}" alt="${b.tieuDe}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/logo.png'">
-              <a href="${b.linkAnhBanner}" target="_blank" title="Xem ảnh gốc" class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+              <img src="${escBannerHtml(b.linkAnhBanner)}" alt="${escBannerHtml(b.tieuDe)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/logo.png'">
+              <a href="${escBannerHtml(safeBannerUrl(b.linkAnhBanner))}" target="_blank" rel="noopener" title="Xem ảnh gốc" class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                 <span class="material-symbols-outlined text-[20px]">zoom_in</span>
               </a>
             </div>
@@ -351,22 +351,22 @@
 
           <!-- Tiêu đề -->
           <td class="py-3 px-4">
-            <p class="font-bold text-xs text-on-surface max-w-sm line-clamp-2">${b.tieuDe}</p>
-            <p class="text-[10px] text-on-surface-variant mt-0.5">ID: #${b.id} • Cập nhật: ${formatDate(b.ngayCapNhat || b.ngayTao)}</p>
+            <p class="font-bold text-xs text-on-surface max-w-sm line-clamp-2">${escBannerHtml(b.tieuDe)}</p>
+            <p class="text-[10px] text-on-surface-variant mt-0.5">ID: #${Number(b.id) || 0} • Cập nhật: ${escBannerHtml(formatDate(b.ngayCapNhat || b.ngayTao))}</p>
           </td>
 
           <!-- Link chuyển hướng -->
           <td class="py-3 px-4">
-            <a href="${b.linkChuyenHuong || '#'}" target="_blank" class="text-primary hover:underline font-medium text-xs flex items-center gap-1 max-w-[200px] truncate" title="${b.linkChuyenHuong}">
+            <a href="${escBannerHtml(safeBannerUrl(b.linkChuyenHuong))}" target="_blank" rel="noopener" class="text-primary hover:underline font-medium text-xs flex items-center gap-1 max-w-[200px] truncate" title="${escBannerHtml(b.linkChuyenHuong || '')}">
               <span class="material-symbols-outlined text-[14px]">link</span>
-              <span class="truncate">${b.linkChuyenHuong || 'Không có'}</span>
+              <span class="truncate">${escBannerHtml(b.linkChuyenHuong || 'Không có')}</span>
             </a>
           </td>
 
           <!-- Toggle Kích hoạt (Active switch) -->
           <td class="py-3 px-4 text-center">
             <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" ${b.kichHoat ? 'checked' : ''} onchange="toggleTrangThaiBanner(${b.id})" class="sr-only peer">
+              <input type="checkbox" ${b.kichHoat ? 'checked' : ''} onchange="toggleTrangThaiBanner(${Number(b.id) || 0})" class="sr-only peer">
               <div class="w-11 h-6 bg-surface-container peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-status-success"></div>
             </label>
             <p class="text-[10px] mt-1 ${b.kichHoat ? 'text-status-success font-bold' : 'text-outline font-medium'}">
@@ -377,16 +377,26 @@
           <!-- Thao tác Sửa / Xóa -->
           <td class="py-3 px-4 text-center">
             <div class="flex items-center justify-center gap-1.5">
-              <button onclick="moModalSuaBanner(${b.id})" title="Chỉnh sửa banner" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-primary hover:text-white text-on-surface flex items-center justify-center transition-colors cursor-pointer">
+              <button onclick="moModalSuaBanner(${Number(b.id) || 0})" title="Chỉnh sửa banner" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-primary hover:text-white text-on-surface flex items-center justify-center transition-colors cursor-pointer">
                 <span class="material-symbols-outlined text-[16px]">edit</span>
               </button>
-              <button onclick="moModalXoaBanner(${b.id}, '${b.tieuDe.replace(/'/g, "\\'")}')" title="Xóa banner" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-error hover:text-white text-error flex items-center justify-center transition-colors cursor-pointer">
+              <button data-id="${Number(b.id) || 0}" data-title="${escBannerHtml(b.tieuDe)}" onclick="moModalXoaBanner(Number(this.dataset.id), this.dataset.title)" title="Xóa banner" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-error hover:text-white text-error flex items-center justify-center transition-colors cursor-pointer">
                 <span class="material-symbols-outlined text-[16px]">delete</span>
               </button>
             </div>
           </td>
         </tr>
       `).join('');
+    }
+
+    function escBannerHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function safeBannerUrl(u) {
+      if (!u) return '#';
+      const t = String(u).trim();
+      return /^(https?:\/\/|\/(?!\/)|#)/.test(t) ? t : '#';
     }
 
     function capNhatThongKeBanner(banners) {
@@ -470,6 +480,8 @@
       document.getElementById('banner-thu-tu').value = banner.thuTuHienThi ?? 0;
       document.getElementById('banner-kich-hoat').checked = Boolean(banner.kichHoat);
 
+      // Xóa tệp upload cũ tránh ghi đè nhầm ảnh khi chuyển sang sửa banner khác bằng URL
+      document.getElementById('banner-file').value = '';
       // Hiển thị URL ảnh cũ
       document.getElementById('banner-link-anh').value = banner.linkAnhBanner || '';
       previewUrlAnh(banner.linkAnhBanner);
@@ -503,7 +515,7 @@
 
       try {
         let resp;
-        const hasFile = fileInput.files && fileInput.files.length > 0;
+        const hasFile = tabAnhHienTai === 'upload' && fileInput.files && fileInput.files.length > 0;
 
         if (hasFile) {
           // Gửi qua Multipart Form Data
@@ -581,7 +593,7 @@
     // 8. Xóa Banner (DELETE)
     function moModalXoaBanner(id, tieuDe) {
       bannerIdDangXoa = id;
-      document.getElementById('xoa-ten-banner').innerHTML = `Bạn có chắc chắn muốn xóa banner: <strong>"${tieuDe}"</strong>?`;
+      document.getElementById('xoa-ten-banner').innerHTML = `Bạn có chắc chắn muốn xóa banner: <strong>"${escBannerHtml(tieuDe)}"</strong>?`;
       document.getElementById('btn-xac-nhan-xoa').onclick = () => xuLyXoaBanner(id);
 
       const modal = document.getElementById('modal-xoa');

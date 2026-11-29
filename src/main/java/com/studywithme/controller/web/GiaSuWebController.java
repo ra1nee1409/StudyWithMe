@@ -48,7 +48,9 @@ public class GiaSuWebController {
         Sort sortObj = "cu-nhat".equals(sort)
                 ? Sort.by(Sort.Direction.ASC, "ngayTao")
                 : ("ten-az".equals(sort) ? Sort.by(Sort.Direction.ASC, "nguoiDung.hoTen") : Sort.by(Sort.Direction.DESC, "ngayTao"));
-        Pageable pageable = PageRequest.of(Math.max(0, page), size, sortObj);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Pageable pageable = PageRequest.of(safePage, safeSize, sortObj);
 
         Page<HoSoGiangVien> tutors = giaSuService.locGiaSu(effectiveKeyword, chungChi, pageable);
 
@@ -57,7 +59,7 @@ public class GiaSuWebController {
         model.addAttribute("selectedKeyword", effectiveKeyword != null ? effectiveKeyword : "");
         model.addAttribute("selectedChungChi", chungChi != null ? chungChi : "");
         model.addAttribute("selectedSort", sort);
-        model.addAttribute("currentPage", page);
+        model.addAttribute("currentPage", safePage);
         model.addAttribute("totalPages", tutors.getTotalPages());
         model.addAttribute("activePage", "tutors");
 

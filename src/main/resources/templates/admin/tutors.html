@@ -20,6 +20,10 @@
         <span class="material-symbols-outlined text-[22px]">check_circle</span>
         <span class="text-sm font-semibold" th:text="${message}"></span>
       </div>
+      <div th:if="${errorMessage}" class="p-4 rounded-xl bg-error-container border border-error/30 text-error flex items-center gap-3 shadow-sm animate-fade-in">
+        <span class="material-symbols-outlined text-[22px]">error</span>
+        <span class="text-sm font-semibold" th:text="${errorMessage}"></span>
+      </div>
 
       <!-- Header Banner -->
       <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-card p-6 rounded-xl shadow-sm border border-surface-container/40">

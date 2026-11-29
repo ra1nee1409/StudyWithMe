@@ -453,8 +453,8 @@
       const input = document.getElementById('withdrawAmount');
       const val = parseInt(input.value || '0', 10);
 
-      if (val > currentBalance && currentBalance > 0) {
-        alert('Số tiền rút không được vượt quá số dư ví khả dụng (' + currentBalance.toLocaleString('vi-VN') + ' VNĐ).');
+      if (val <= 0 || val > currentBalance) {
+        alert('Số tiền rút phải lớn hơn 0 và không được vượt quá số dư ví khả dụng (' + currentBalance.toLocaleString('vi-VN') + ' VNĐ).');
         return;
       }
 

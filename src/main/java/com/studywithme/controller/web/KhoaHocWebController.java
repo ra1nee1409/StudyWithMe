@@ -33,7 +33,7 @@ public class KhoaHocWebController {
     /**
      * Trang H2: Khám phá & Danh mục Khóa học (Course Catalog)
      */
-    @GetMapping({"", "/"})
+    @GetMapping({ "", "/" })
     public String danhSachKhoaHoc(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "danhMucId", required = false) Long danhMucId,
@@ -51,6 +51,9 @@ public class KhoaHocWebController {
         if ("mien-phi".equals(khoangGia)) {
             giaMin = BigDecimal.ZERO;
             giaMax = BigDecimal.ZERO;
+        } else if ("duoi-200k".equals(khoangGia)) {
+            giaMin = BigDecimal.ZERO;
+            giaMax = BigDecimal.valueOf(200000);
         } else if ("duoi-500k".equals(khoangGia)) {
             giaMin = BigDecimal.ZERO;
             giaMax = BigDecimal.valueOf(500000);
@@ -75,18 +78,18 @@ public class KhoaHocWebController {
 
         // 3. Phân trang 12 khóa học / trang
         int pageSize = 12;
-        Pageable pageable = PageRequest.of(Math.max(0, page), pageSize, sortObj);
+        int safePage = Math.max(0, page);
+        Pageable pageable = PageRequest.of(safePage, pageSize, sortObj);
 
         // 4. Lấy dữ liệu khóa học
         Page<KhoaHoc> coursesPage = khoaHocService.locKhoaHoc(
-                keyword, 
-                danhMucId, 
-                thePhanLoai, 
-                giaMin, 
-                giaMax, 
-                soSao, 
-                pageable
-        );
+                keyword,
+                danhMucId,
+                thePhanLoai,
+                giaMin,
+                giaMax,
+                soSao,
+                pageable);
 
         // 5. Lấy danh sách danh mục phân cấp cho Sidebar
         List<DanhMuc> rootCategories = danhMucRepository.findByDanhMucChaIsNullOrderByThuTuHienThiAsc();
@@ -98,7 +101,7 @@ public class KhoaHocWebController {
         model.addAttribute("rootCategories", rootCategories);
         model.addAttribute("totalCourses", coursesPage.getTotalElements());
         model.addAttribute("totalPages", coursesPage.getTotalPages());
-        model.addAttribute("currentPage", page);
+        model.addAttribute("currentPage", safePage);
 
         // Giữ lại trạng thái bộ lọc trên UI
         model.addAttribute("keyword", keyword != null ? keyword : "");
@@ -118,9 +121,8 @@ public class KhoaHocWebController {
     public String chiTietKhoaHoc(@PathVariable("slug") String slug, Model model) {
         KhoaHoc course = khoaHocService.layChiTietKhoaHocTheoSlug(slug);
         List<KhoaHoc> relatedCourses = khoaHocService.layKhoaHocLienQuan(
-                course.getDanhMuc() != null ? course.getDanhMuc().getId() : null, 
-                course.getId()
-        );
+                course.getDanhMuc() != null ? course.getDanhMuc().getId() : null,
+                course.getId());
 
         model.addAttribute("title", course.getTieuDe() + " - StudyWithMe");
         model.addAttribute("course", course);

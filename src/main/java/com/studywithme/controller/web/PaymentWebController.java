@@ -2,23 +2,32 @@ package com.studywithme.controller.web;
 
 import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.cart.PaymentResultDto;
+import com.studywithme.entity.DatLich1k1;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
+import com.studywithme.service.PayOsService;
 import com.studywithme.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Controller
 @RequiredArgsConstructor
@@ -26,10 +35,14 @@ import java.util.*;
 public class PaymentWebController {
 
     private final PaymentService paymentService;
+    private final PayOsService payOsService;
     private final KhoaHocRepository khoaHocRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
+
+    @Value("${app.payment.demo-enabled:false}")
+    private boolean demoPaymentEnabled;
 
     private Optional<NguoiDung> getUserFromPrincipal(Principal principal) {
         if (principal == null)
@@ -75,7 +88,9 @@ public class PaymentWebController {
         }
 
         if (!idsToFetch.isEmpty()) {
-            items = khoaHocRepository.findAllById(idsToFetch);
+            items = khoaHocRepository.findAllById(idsToFetch).stream()
+                    .filter(kh -> kh.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN)
+                    .toList();
         }
 
         java.math.BigDecimal tongTien = java.math.BigDecimal.ZERO;
@@ -118,8 +133,10 @@ public class PaymentWebController {
 
         Optional<NguoiDung> userOpt = getUserFromPrincipal(principal);
         if (userOpt.isEmpty()) {
-            return "redirect:/login?redirect=/checkout"
-                    + (courseIds.size() == 1 ? "?courseId=" + courseIds.get(0) : "");
+            String target = courseIds.size() == 1
+                    ? "/checkout?courseId=" + courseIds.get(0)
+                    : "/checkout?courseIds=" + courseIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+            return "redirect:/login?redirect=" + URLEncoder.encode(target, StandardCharsets.UTF_8);
         }
 
         NguoiDung user = userOpt.get();
@@ -158,22 +175,44 @@ public class PaymentWebController {
                 cancel, type, id);
 
         // Xử lý riêng cho ca học 1-1 ký quỹ
-        if ("1k1".equalsIgnoreCase(type) || (id != null && "1k1".equalsIgnoreCase(type))) {
+        if ("1k1".equalsIgnoreCase(type)) {
             if (Boolean.TRUE.equals(cancel)) {
                 redirectAttributes.addFlashAttribute("errorMessage",
                         "Bạn đã hủy thao tác thanh toán ký quỹ ca học 1-1.");
                 return "redirect:/student/ca-hoc";
             }
             try {
-                if (id != null) {
-                    datLich1k1Service.xacNhanThanhToanKyQuy(id);
-                } else if (orderCode != null) {
-                    datLich1k1Repository.findByOrderCodePayos(orderCode).ifPresent(c -> {
-                        datLich1k1Service.xacNhanThanhToanKyQuy(c.getId());
-                    });
+                DatLich1k1 caHoc = id != null
+                        ? datLich1k1Repository.findById(id).orElse(null)
+                        : (orderCode != null ? datLich1k1Repository.findByOrderCodePayos(orderCode).orElse(null) : null);
+                if (caHoc == null) {
+                    redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy thông tin ca học 1-1.");
+                    return "redirect:/student/ca-hoc";
                 }
+                if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
+                    redirectAttributes.addFlashAttribute("successMessage",
+                            "Thanh toán ký quỹ ca học 1-1 thành công! Sàn StudyWithMe đang giữ bảo đảm học phí của bạn.");
+                    return "redirect:/student/ca-hoc";
+                }
+                Long lookupCode = orderCode != null ? orderCode : caHoc.getOrderCodePayos();
+                boolean verifiedPaid = false;
+                if (lookupCode != null) {
+                    PaymentLink linkInfo = payOsService.layThongTinThanhToan(lookupCode);
+                    long expected = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc().longValue() : 0L;
+                    if (linkInfo != null && linkInfo.getStatus() != null
+                            && "PAID".equalsIgnoreCase(linkInfo.getStatus().name())
+                            && (expected == 0 || (linkInfo.getAmountPaid() != null && linkInfo.getAmountPaid() >= expected))) {
+                        verifiedPaid = true;
+                    }
+                }
+                if (!verifiedPaid && !demoPaymentEnabled) {
+                    redirectAttributes.addFlashAttribute("errorMessage",
+                            "Giao dịch thanh toán ký quỹ chưa được xác nhận hoàn tất từ PayOS. Vui lòng kiểm tra lại sau giây lát.");
+                    return "redirect:/student/ca-hoc";
+                }
+                datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
                 redirectAttributes.addFlashAttribute("successMessage",
-                        "🎉 Thanh toán ký quỹ ca học 1-1 thành công! Sàn StudyWithMe đang giữ bảo đảm học phí của bạn.");
+                        "Thanh toán ký quỹ ca học 1-1 thành công! Sàn StudyWithMe đang giữ bảo đảm học phí của bạn.");
             } catch (Exception e) {
                 log.error("Lỗi xác nhận ký quỹ ca học 1-1: {}", e.getMessage());
                 redirectAttributes.addFlashAttribute("errorMessage", "Lỗi xác nhận ký quỹ: " + e.getMessage());

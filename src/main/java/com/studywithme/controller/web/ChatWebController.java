@@ -52,8 +52,20 @@ public class ChatWebController {
 
         // Nếu có tham số userId (Ví dụ: click "Nhắn tin với gia sư" từ trang chi tiết gia sư)
         // mà chưa có conversation sẵn, tự động tạo hoặc tìm conversation tương ứng
-        String activeConvId = convId;
+        // Xác thực convId thuộc danh sách cuộc trò chuyện của người dùng hiện tại (chống IDOR)
+        String activeConvId = null;
         Long targetUserId = userId;
+        if (convId != null && !convId.isBlank()) {
+            for (CuocTroChuyenDto c : conversations) {
+                if (convId.equals(c.getId())) {
+                    activeConvId = c.getId();
+                    if (targetUserId == null) {
+                        targetUserId = c.getDoiPhuongId();
+                    }
+                    break;
+                }
+            }
+        }
 
         if (userId != null && !userId.equals(currentUser.getId())) {
             try {

@@ -28,7 +28,7 @@ public class HoSoGiangVien {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "danhSachVaiTro", "soDuVi"})
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "danhSachVaiTro", "soDuVi", "email", "soDienThoai"})
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "nguoi_dung_id", nullable = false, unique = true)
     private NguoiDung nguoiDung;
@@ -47,22 +47,28 @@ public class HoSoGiangVien {
     @Builder.Default
     private TrangThaiGiangVien trangThaiDuyet = TrangThaiGiangVien.CHO_DUYET;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "ly_do_tu_choi", columnDefinition = "NVARCHAR(MAX)")
     private String lyDoTuChoi;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "so_du_vi", nullable = false, precision = 15, scale = 2)
     @Builder.Default
     private BigDecimal soDuVi = BigDecimal.ZERO;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "ten_ngan_hang", length = 100)
     private String tenNganHang;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "so_tai_khoan_ngan_hang", length = 50)
     private String soTaiKhoanNganHang;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "ten_chu_tai_khoan", length = 100)
     private String tenChuTaiKhoan;
 
+    @org.hibernate.annotations.BatchSize(size = 20)
     @OneToMany(mappedBy = "giangVien", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ChungChiGiangVien> danhSachChungChi = new ArrayList<>();

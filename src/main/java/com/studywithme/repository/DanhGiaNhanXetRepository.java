@@ -16,6 +16,10 @@ public interface DanhGiaNhanXetRepository extends JpaRepository<DanhGiaNhanXet, 
     @EntityGraph(attributePaths = {"nguoiDung"})
     List<DanhGiaNhanXet> findAll();
 
+    @Override
+    @EntityGraph(attributePaths = {"nguoiDung"})
+    Page<DanhGiaNhanXet> findAll(Pageable pageable);
+
     @EntityGraph(attributePaths = {"nguoiDung"})
     Page<DanhGiaNhanXet> findByLoaiDanhGiaAndMucTieuIdAndDuocHienThiTrue(LoaiYeuThich loaiDanhGia, Long mucTieuId, Pageable pageable);
 

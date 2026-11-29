@@ -2,6 +2,7 @@ package com.studywithme.service.impl;
 
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.shared.TrangThaiNguoiDung;
+import com.studywithme.entity.enums.shared.VaiTroName;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.AdminNguoiDungService;
@@ -33,8 +34,10 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
         NguoiDung user = nguoiDungRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng với mã ID: " + id));
 
-        if ("admin@studywithme.vn".equalsIgnoreCase(user.getEmail())) {
-            throw new IllegalStateException("Không thể khóa tài khoản Quản trị viên mặc định của hệ thống.");
+        boolean isAdmin = user.getDanhSachVaiTro() != null && user.getDanhSachVaiTro().stream()
+                .anyMatch(v -> v.getTenVaiTro() == VaiTroName.ROLE_QUAN_TRI);
+        if ("admin@studywithme.vn".equalsIgnoreCase(user.getEmail()) || isAdmin) {
+            throw new IllegalStateException("Không thể khóa tài khoản Quản trị viên hệ thống.");
         }
 
         if (user.getTrangThai() == TrangThaiNguoiDung.HOAT_DONG) {
@@ -52,8 +55,10 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
         NguoiDung user = nguoiDungRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng với mã ID: " + id));
 
-        if ("admin@studywithme.vn".equalsIgnoreCase(user.getEmail())) {
-            throw new IllegalStateException("Tuyệt đối không thể xóa tài khoản Quản trị viên gốc của hệ thống.");
+        boolean isAdmin = user.getDanhSachVaiTro() != null && user.getDanhSachVaiTro().stream()
+                .anyMatch(v -> v.getTenVaiTro() == VaiTroName.ROLE_QUAN_TRI);
+        if ("admin@studywithme.vn".equalsIgnoreCase(user.getEmail()) || isAdmin) {
+            throw new IllegalStateException("Tuyệt đối không thể xóa tài khoản Quản trị viên của hệ thống.");
         }
 
         if (currentAdminEmail != null && currentAdminEmail.equalsIgnoreCase(user.getEmail())) {
@@ -62,23 +67,28 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
 
         log.info("Bắt đầu quy trình xóa vĩnh viễn tài khoản ID #{}, Email: {} khỏi CSDL...", id, user.getEmail());
 
-        // 1. Xóa dữ liệu học viên & liên kết mua sắm / tiến độ
-        jdbcTemplate.update("DELETE FROM chi_tiet_don_hang WHERE don_hang_id IN (SELECT id FROM don_hang WHERE nguoi_dung_id = ?)", id);
-        jdbcTemplate.update("DELETE FROM don_hang WHERE nguoi_dung_id = ?", id);
+        // 1. Xóa dữ liệu học viên & liên kết theo đúng thứ tự khóa ngoại (bảng con trước don_hang)
+        jdbcTemplate.update("DELETE FROM thong_bao WHERE nguoi_dung_id = ?", id);
+        jdbcTemplate.update("DELETE FROM dat_lich_1k1 WHERE hoc_vien_id = ?", id);
         jdbcTemplate.update("DELETE FROM tien_do_bai_hoc WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM ghi_danh_khoa_hoc WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM dang_ky_lop_hoc WHERE hoc_vien_id = ?", id);
+        jdbcTemplate.update("DELETE FROM chi_tiet_don_hang WHERE don_hang_id IN (SELECT id FROM don_hang WHERE nguoi_dung_id = ?)", id);
+        jdbcTemplate.update("DELETE FROM don_hang WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM nguoi_dung_vai_tro WHERE nguoi_dung_id = ?", id);
 
-        // 2. Nếu người dùng là Giảng viên / Gia sư, dọn sạch hồ sơ và các bài giảng liên quan
+        // 2. Nếu người dùng là Giảng viên / Gia sư, dọn sạch hồ sơ, lịch dạy, ca học 1-1 và bài giảng liên quan
         List<Long> gvIds = jdbcTemplate.queryForList("SELECT id FROM ho_so_giang_vien WHERE nguoi_dung_id = ?", Long.class, id);
         for (Long gvId : gvIds) {
+            jdbcTemplate.update("DELETE FROM dat_lich_1k1 WHERE giang_vien_id = ?", gvId);
+            jdbcTemplate.update("DELETE FROM lich_day_gia_su WHERE giang_vien_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM chung_chi_giang_vien WHERE giang_vien_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM lich_su_vi_tien WHERE giang_vien_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM yeu_cau_rut_tien WHERE giang_vien_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM dang_ky_lop_hoc WHERE lop_hoc_id IN (SELECT id FROM lop_hoc_truc_tuyen WHERE giang_vien_id = ?)", gvId);
+            jdbcTemplate.update("DELETE FROM chi_tiet_don_hang WHERE loai_san_pham = 'LOP_HOC_GIA_SU' AND san_pham_id IN (SELECT id FROM lop_hoc_truc_tuyen WHERE giang_vien_id = ?)", gvId);
             jdbcTemplate.update("DELETE FROM lop_hoc_truc_tuyen WHERE giang_vien_id = ?", gvId);
 
             // Dọn sạch các khóa học của giảng viên
@@ -88,9 +98,9 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
                 jdbcTemplate.update("DELETE FROM bai_hoc WHERE chuong_hoc_id IN (SELECT id FROM chuong_hoc WHERE khoa_hoc_id = ?)", cId);
                 jdbcTemplate.update("DELETE FROM chuong_hoc WHERE khoa_hoc_id = ?", cId);
                 jdbcTemplate.update("DELETE FROM ghi_danh_khoa_hoc WHERE khoa_hoc_id = ?", cId);
-                jdbcTemplate.update("DELETE FROM chi_tiet_don_hang WHERE san_pham_id = ?", cId);
-                jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE khoa_hoc_id = ?", cId);
-                jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE khoa_hoc_id = ?", cId);
+                jdbcTemplate.update("DELETE FROM chi_tiet_don_hang WHERE loai_san_pham = 'KHOA_HOC_VIDEO' AND san_pham_id = ?", cId);
+                jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE loai_yeu_thich = 'KHOA_HOC' AND muc_tieu_id = ?", cId);
+                jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'KHOA_HOC' AND muc_tieu_id = ?", cId);
                 jdbcTemplate.update("DELETE FROM khoa_hoc WHERE id = ?", cId);
             }
             jdbcTemplate.update("DELETE FROM ho_so_giang_vien WHERE id = ?", gvId);

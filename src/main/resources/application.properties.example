@@ -2,8 +2,9 @@
 # STUDYWITHME API - TEMPLATE CẤU HÌNH MẪU (APPLICATION PROPERTIES EXAMPLE)
 # Hướng dẫn: Sao chép file này thành application.properties và điều chỉnh thông tin
 # ==============================================================================
+spring.config.import=optional:file:.env[.properties]
 spring.application.name=studywithme-api
-server.port=8080
+server.port=${SERVER_PORT:8080}
 
 # ==============================================================================
 # CẤU HÌNH DATASOURCE MICROSOFT SQL SERVER
@@ -49,6 +50,7 @@ spring.jpa.open-in-view=false
 # ==============================================================================
 # Tùy chọn 1: MongoDB cục bộ (Localhost)
 spring.mongodb.uri=mongodb://localhost:27017/studywithme_chat
+spring.mongodb.database=studywithme_chat
 
 # Tùy chọn 2: Cụm đám mây MongoDB Atlas Cloud (Bỏ comment và thay chuỗi kết nối)
 # spring.mongodb.uri=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/studywithme_chat?retryWrites=true&w=majority
@@ -59,6 +61,13 @@ spring.servlet.multipart.max-request-size=100MB
 
 # Cấu hình Jackson JSON
 spring.jackson.deserialization.fail-on-unknown-properties=false
+
+# Cấu hình Bảo mật JWT, CORS & Data Seeder
+app.jwt.secret=${JWT_SECRET:change_this_to_a_strong_random_secret_at_least_32_chars}
+app.jwt.expiration-ms=${JWT_EXPIRATION_MS:86400000}
+app.seed-sample-data=${APP_SEED_SAMPLE_DATA:false}
+app.cors.allowed-origins=${APP_CORS_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
+app.payment.demo-enabled=${APP_PAYMENT_DEMO_ENABLED:false}
 
 # ==============================================================================
 # CẤU HÌNH CỔNG THANH TOÁN TỰ ĐỘNG VIETQR PAYOS

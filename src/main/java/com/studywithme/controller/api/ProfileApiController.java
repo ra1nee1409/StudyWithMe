@@ -8,6 +8,7 @@ import com.studywithme.service.ProfileService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -16,6 +17,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/profile")
+@PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor
 public class ProfileApiController {
 
@@ -54,12 +56,8 @@ public class ProfileApiController {
             return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập."));
         }
 
-        try {
-            profileService.capNhatThongTin(principal.getName(), request);
-            return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin cá nhân thành công."));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+        profileService.capNhatThongTin(principal.getName(), request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin cá nhân thành công."));
     }
 
     /**
@@ -73,12 +71,8 @@ public class ProfileApiController {
             return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập."));
         }
 
-        try {
-            profileService.doiMatKhau(principal.getName(), request);
-            return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công."));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+        profileService.doiMatKhau(principal.getName(), request);
+        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công."));
     }
 }
 

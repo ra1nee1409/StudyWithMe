@@ -68,7 +68,7 @@
           <div class="flex flex-col">
             <span class="text-xs text-on-surface-variant font-medium">Lớp đang khả dụng</span>
             <span class="text-3xl font-extrabold text-status-success tracking-tight"
-              th:text="${#lists.size(danhSachLopHoc)}">0</span>
+              th:text="${tongLopHocTrang ?: #lists.size(danhSachLopHoc)}">0</span>
             <span class="text-[11px] text-status-success font-semibold mt-1">Sẵn sàng nhận học viên</span>
           </div>
           <div class="w-12 h-12 rounded-xl bg-status-success/10 text-status-success flex items-center justify-center">
@@ -82,7 +82,7 @@
           <div class="flex flex-col">
             <span class="text-xs text-on-surface-variant font-medium">Tổng lượt đánh giá</span>
             <span class="text-3xl font-extrabold text-tertiary tracking-tight"
-              th:text="${#lists.size(danhSachDanhGia)}">0</span>
+              th:text="${tongDanhGia ?: #lists.size(danhSachDanhGia)}">0</span>
             <span class="text-[11px] text-tertiary-container font-semibold mt-1">Phản hồi từ học viên</span>
           </div>
           <div class="w-12 h-12 rounded-xl bg-accent-coral-subtle text-tertiary flex items-center justify-center">
@@ -99,7 +99,7 @@
             <h2 class="text-base font-bold text-on-surface">Danh Sách Lớp Học Trực Tuyến</h2>
           </div>
           <span class="text-xs text-on-surface-variant"
-            th:text="'Tổng: ' + ${#lists.size(danhSachLopHoc)} + ' lớp'">Tổng: 0 lớp</span>
+            th:text="'Tổng: ' + ${tongLopHocTrang ?: #lists.size(danhSachLopHoc)} + ' lớp'">Tổng: 0 lớp</span>
         </div>
 
         <!-- Trống -->
@@ -162,6 +162,19 @@
             </tbody>
           </table>
         </div>
+
+        <!-- Phân trang lớp học -->
+        <div th:if="${totalPages != null and totalPages > 1}" class="flex items-center justify-between pt-2 text-xs text-on-surface-variant">
+          <span th:text="'Trang ' + (${currentPage} + 1) + ' / ' + ${totalPages}">Trang 1 / 1</span>
+          <div class="flex items-center gap-2">
+            <a th:if="${currentPage > 0}"
+              th:href="@{/admin/lop-hoc(page=${currentPage - 1}, reviewPage=${currentReviewPage}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container hover:bg-surface-container transition-colors">Trước</a>
+            <a th:if="${currentPage + 1 < totalPages}"
+              th:href="@{/admin/lop-hoc(page=${currentPage + 1}, reviewPage=${currentReviewPage}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container hover:bg-surface-container transition-colors">Sau</a>
+          </div>
+        </div>
       </section>
 
       <!-- Danh sách Đánh giá & Nhận xét -->
@@ -172,7 +185,7 @@
             <h2 class="text-base font-bold text-on-surface">Đánh Giá & Nhận Xét Từ Học Viên</h2>
           </div>
           <span class="text-xs text-on-surface-variant"
-            th:text="'Tổng: ' + ${#lists.size(danhSachDanhGia)} + ' nhận xét'">Tổng: 0 nhận xét</span>
+            th:text="'Tổng: ' + ${tongDanhGia ?: #lists.size(danhSachDanhGia)} + ' nhận xét'">Tổng: 0 nhận xét</span>
         </div>
 
         <!-- Trống -->
@@ -204,7 +217,7 @@
                   <div class="flex items-center gap-2">
                     <div
                       class="w-7 h-7 rounded-full bg-accent-cyan-subtle text-primary flex items-center justify-center font-bold text-[11px]"
-                      th:text="${dg.nguoiDung != null && dg.nguoiDung.hoTen != null ? dg.nguoiDung.hoTen.substring(0, 1) : 'U'}">
+                      th:text="${dg.nguoiDung != null && dg.nguoiDung.hoTen != null && !dg.nguoiDung.hoTen.isEmpty() ? dg.nguoiDung.hoTen.substring(0, 1) : 'U'}">
                       U</div>
                     <span th:text="${dg.nguoiDung != null ? dg.nguoiDung.hoTen : 'Học viên'}">Học viên</span>
                   </div>
@@ -230,6 +243,19 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Phân trang đánh giá -->
+        <div th:if="${totalReviewPages != null and totalReviewPages > 1}" class="flex items-center justify-between pt-2 text-xs text-on-surface-variant">
+          <span th:text="'Trang ' + (${currentReviewPage} + 1) + ' / ' + ${totalReviewPages}">Trang 1 / 1</span>
+          <div class="flex items-center gap-2">
+            <a th:if="${currentReviewPage > 0}"
+              th:href="@{/admin/lop-hoc(page=${currentPage}, reviewPage=${currentReviewPage - 1}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container hover:bg-surface-container transition-colors">Trước</a>
+            <a th:if="${currentReviewPage + 1 < totalReviewPages}"
+              th:href="@{/admin/lop-hoc(page=${currentPage}, reviewPage=${currentReviewPage + 1}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container hover:bg-surface-container transition-colors">Sau</a>
+          </div>
         </div>
       </section>
 

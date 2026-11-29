@@ -598,7 +598,7 @@
                   <div class="flex items-center gap-3 shrink-0">
                     <span class="text-[11px] text-on-surface-variant">${minutes} phút</span>
                     ${hasVideo ? `
-                      <button type="button" onclick="playLessonVideo('${escapeHtml(b.linkVideo)}', '${escapeHtml(b.tieuDeBaiHoc)}')"
+                      <button type="button" data-video="${escapeHtml(b.linkVideo)}" data-title="${escapeHtml(b.tieuDeBaiHoc)}" onclick="playLessonVideo(this.dataset.video, this.dataset.title)"
                               class="px-2 py-1 rounded bg-secondary/10 text-secondary hover:bg-secondary hover:text-white font-medium text-[11px] flex items-center gap-1 transition-colors cursor-pointer">
                         <span class="material-symbols-outlined text-[14px]">smart_display</span>
                         Xem video
@@ -619,7 +619,7 @@
       const actionsDiv = document.getElementById('modalActionButtons');
       if (kh.trangThai === 'CHO_DUYET') {
         actionsDiv.innerHTML = `
-          <button type="button" onclick="openCourseRejectModal(${kh.id}, '${escapeHtml(kh.tieuDe)}')"
+          <button type="button" data-id="${Number(kh.id) || 0}" data-title="${escapeHtml(kh.tieuDe)}" onclick="openCourseRejectModal(this.dataset.id, this.dataset.title)"
                   class="px-3.5 py-2 rounded-lg bg-error-container text-error hover:bg-error hover:text-white text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer">
             <span class="material-symbols-outlined text-[16px]">cancel</span>
             Từ chối khóa học

@@ -17,6 +17,16 @@
     <!-- Page Body -->
     <main class="relative pt-20 px-8 pb-12 bg-surface-canvas min-h-screen flex flex-col gap-6">
 
+      <!-- Flash Messages -->
+      <div th:if="${message}" class="p-4 rounded-xl bg-status-success/10 border border-status-success/30 text-status-success flex items-center gap-3 shadow-sm">
+        <span class="material-symbols-outlined text-[22px]">check_circle</span>
+        <span class="text-sm font-semibold" th:text="${message}"></span>
+      </div>
+      <div th:if="${errorMessage}" class="p-4 rounded-xl bg-error-container border border-error/30 text-error flex items-center gap-3 shadow-sm">
+        <span class="material-symbols-outlined text-[22px]">error</span>
+        <span class="text-sm font-semibold" th:text="${errorMessage}"></span>
+      </div>
+
       <!-- Header Banner -->
       <section
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-card p-6 rounded-2xl shadow-sm border border-surface-container/40">
@@ -331,10 +341,10 @@
                 <td class="py-3.5 px-5 text-right">
                   <div th:if="${tx.loaiDongTien == 'TIEN_VAO'}" class="flex flex-col text-[11px] font-mono">
                     <span class="text-primary font-semibold"
-                      th:text="'Sàn 20%: ' + ${#numbers.formatDecimal(tx.phiSan, 0, 'POINT', 0, 'COMMA')} + ' đ'">Sàn:
+                      th:text="'Sàn ' + ${tyLeHoaHongSan ?: 20} + '%: ' + ${#numbers.formatDecimal(tx.phiSan, 0, 'POINT', 0, 'COMMA')} + ' đ'">Sàn:
                       100.000 đ</span>
                     <span class="text-on-surface-variant"
-                      th:text="'GV 80%: ' + ${#numbers.formatDecimal(tx.tienGiangVien, 0, 'POINT', 0, 'COMMA')} + ' đ'">GV:
+                      th:text="'GV ' + ${100 - (tyLeHoaHongSan ?: 20)} + '%: ' + ${#numbers.formatDecimal(tx.tienGiangVien, 0, 'POINT', 0, 'COMMA')} + ' đ'">GV:
                       400.000 đ</span>
                   </div>
                   <span th:unless="${tx.loaiDongTien == 'TIEN_VAO'}"
@@ -394,12 +404,23 @@
           </table>
         </div>
 
-        <!-- Table Footer / Count -->
+        <!-- Table Footer / Count & Pagination -->
         <div
-          class="p-4 border-t border-surface-container/40 flex items-center justify-between text-xs text-on-surface-variant bg-surface-container-low/40">
-          <span>Tổng số lượt giao dịch hiển thị: <strong class="text-on-surface"
-              th:text="${#lists.size(danhSachDongTien)}">0</strong></span>
-          <span class="text-[11px]">Dữ liệu được cập nhật thời gian thực</span>
+          class="p-4 border-t border-surface-container/40 flex flex-wrap items-center justify-between gap-3 text-xs text-on-surface-variant bg-surface-container-low/40">
+          <span>Hiển thị <strong class="text-on-surface" th:text="${#lists.size(danhSachDongTien)}">0</strong> /
+            <strong class="text-on-surface" th:text="${tongGiaoDichLoc ?: #lists.size(danhSachDongTien)}">0</strong> giao dịch
+            <span th:if="${totalPages != null and totalPages > 1}"
+              th:text="' (Trang ' + (${currentPage} + 1) + '/' + ${totalPages} + ')'"></span>
+          </span>
+          <div th:if="${totalPages != null and totalPages > 1}" class="flex items-center gap-2">
+            <a th:if="${currentPage > 0}"
+              th:href="@{/admin/tai-chinh/dong-tien(loai=${currentLoai}, phanLoai=${currentPhanLoai}, keyword=${keyword}, page=${currentPage - 1}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container bg-surface-card hover:bg-surface-container transition-colors">Trang trước</a>
+            <a th:if="${currentPage + 1 < totalPages}"
+              th:href="@{/admin/tai-chinh/dong-tien(loai=${currentLoai}, phanLoai=${currentPhanLoai}, keyword=${keyword}, page=${currentPage + 1}, size=${pageSize})}"
+              class="px-3 py-1.5 rounded-lg border border-surface-container bg-surface-card hover:bg-surface-container transition-colors">Trang sau</a>
+          </div>
+          <span th:unless="${totalPages != null and totalPages > 1}" class="text-[11px]">Dữ liệu được cập nhật thời gian thực</span>
         </div>
 
       </section>
@@ -462,11 +483,11 @@
             <span id="modalSoTien" class="text-lg font-black text-status-success font-mono">500.000 đ</span>
           </div>
           <div class="flex justify-between text-[11px]">
-            <span class="text-on-surface-variant">Phí sàn StudyWithMe (20%):</span>
+            <span class="text-on-surface-variant" th:text="'Phí sàn StudyWithMe (' + ${tyLeHoaHongSan ?: 20} + '%):'">Phí sàn StudyWithMe:</span>
             <span id="modalPhiSan" class="font-mono font-semibold text-primary">100.000 đ</span>
           </div>
           <div class="flex justify-between text-[11px]">
-            <span class="text-on-surface-variant">Doanh thu Giảng viên (80%):</span>
+            <span class="text-on-surface-variant" th:text="'Doanh thu Giảng viên (' + ${100 - (tyLeHoaHongSan ?: 20)} + '%):'">Doanh thu Giảng viên:</span>
             <span id="modalTienGv" class="font-mono font-semibold text-on-surface">400.000 đ</span>
           </div>
         </div>

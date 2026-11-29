@@ -49,7 +49,14 @@ public class GiaSuServiceImpl implements GiaSuService {
             }
         }
         String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
-        return hoSoGiangVienRepository.locGiaSu(TrangThaiGiangVien.DA_DUYET, cleanKeyword, loaiChungChi, pageable);
+        Page<HoSoGiangVien> page = hoSoGiangVienRepository.locGiaSu(TrangThaiGiangVien.DA_DUYET, cleanKeyword, loaiChungChi, pageable);
+        // Nạp danh sách chứng chỉ trong transaction bằng @BatchSize(20) để tránh HHH90003004 và LazyInitializationException
+        page.getContent().forEach(h -> {
+            if (h.getDanhSachChungChi() != null) {
+                h.getDanhSachChungChi().size();
+            }
+        });
+        return page;
     }
 
     @Override
@@ -61,12 +68,24 @@ public class GiaSuServiceImpl implements GiaSuService {
 
     @Override
     public List<LopHocTrucTuyen> layLopHocCuaGiaSu(Long giangVienId) {
+        boolean isApproved = hoSoGiangVienRepository.findById(giangVienId)
+                .map(h -> h.getTrangThaiDuyet() == TrangThaiGiangVien.DA_DUYET)
+                .orElse(false);
+        if (!isApproved) {
+            return List.of();
+        }
         return lopHocTrucTuyenRepository.findByGiangVienIdAndTrangThaiOrderByNgayTaoDesc(
                 giangVienId, TrangThaiLopHoc.DANG_MO_DANG_KY);
     }
 
     @Override
     public List<KhoaHoc> layKhoaHocCuaGiaSu(Long giangVienId) {
+        boolean isApproved = hoSoGiangVienRepository.findById(giangVienId)
+                .map(h -> h.getTrangThaiDuyet() == TrangThaiGiangVien.DA_DUYET)
+                .orElse(false);
+        if (!isApproved) {
+            return List.of();
+        }
         List<KhoaHoc> list = khoaHocRepository.findByGiangVienIdAndTrangThaiOrderByNgayTaoDesc(
                 giangVienId, TrangThaiKhoaHoc.DA_XUAT_BAN);
         list.forEach(kh -> {

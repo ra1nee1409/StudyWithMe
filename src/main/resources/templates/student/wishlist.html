@@ -60,7 +60,7 @@
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
                   th:classappend="${yt.loaiYeuThich != null && yt.loaiYeuThich.name() == 'KHOA_HOC'} ? 'bg-primary/10 text-primary' : 'bg-status-success/10 text-status-success'"
                   th:text="${yt.loaiYeuThich != null && yt.loaiYeuThich.name() == 'KHOA_HOC'} ? 'Khóa Học Video' : 'Gia Sư Trực Tuyến'">Khóa học</span>
-            <span class="text-xs text-on-surface-variant" th:text="${#temporals.format(yt.ngayTao, 'dd/MM/yyyy')}">25/10/2026</span>
+            <span class="text-xs text-on-surface-variant" th:text="${yt.ngayLuu != null ? #temporals.format(yt.ngayLuu, 'dd/MM/yyyy') : ''}">25/10/2026</span>
           </div>
 
           <div class="py-2">

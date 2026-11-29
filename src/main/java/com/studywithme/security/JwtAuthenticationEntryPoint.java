@@ -22,8 +22,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         if (uri.startsWith("/api/") || (acceptHeader != null && acceptHeader.contains(MediaType.APPLICATION_JSON_VALUE) && !acceptHeader.contains(MediaType.TEXT_HTML_VALUE))) {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE + ";charset=UTF-8");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("{\"thanhCong\":false,\"thongBao\":\"Yêu cầu không được ủy quyền hoặc Token không hợp lệ.\",\"chiTiet\":\"" 
-                    + authException.getMessage() + "\"}");
+            response.getWriter().write("{\"thanhCong\":false,\"thongBao\":\"Yêu cầu không được ủy quyền hoặc Token không hợp lệ.\"}");
         } else {
             response.sendRedirect("/login");
         }

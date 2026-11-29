@@ -27,7 +27,12 @@ public class CauHinhHeThongServiceImpl implements CauHinhHeThongService {
         return cauHinhHeThongRepository.findByMaCauHinh(MA_TY_LE_HOA_HONG)
                 .map(c -> {
                     try {
-                        return new BigDecimal(c.getGiaTri().trim());
+                        BigDecimal val = new BigDecimal(c.getGiaTri().trim());
+                        if (val.compareTo(BigDecimal.ZERO) < 0 || val.compareTo(BigDecimal.valueOf(50.0)) > 0) {
+                            log.warn("Giá trị cấu hình hoa hồng ngoài khoảng [0, 50], dùng mặc định 20%: {}", val);
+                            return TY_LE_MAC_DINH;
+                        }
+                        return val;
                     } catch (Exception e) {
                         log.warn("Giá trị cấu hình hoa hồng không hợp lệ, dùng mặc định 20%: {}", c.getGiaTri());
                         return TY_LE_MAC_DINH;

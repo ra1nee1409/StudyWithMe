@@ -4,6 +4,7 @@ import com.studywithme.dto.request.BannerRequest;
 import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.entity.BannerQuangCao;
 import com.studywithme.service.BannerService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -46,7 +47,7 @@ public class AdminBannerApiController {
      * API: Thêm mới banner (hỗ trợ cả JSON body hoặc Multipart form upload ảnh)
      */
     @PostMapping(consumes = {MediaType.APPLICATION_JSON_VALUE})
-    public ResponseEntity<ApiResponse<BannerQuangCao>> themBannerJson(@RequestBody BannerRequest request) {
+    public ResponseEntity<ApiResponse<BannerQuangCao>> themBannerJson(@Valid @RequestBody BannerRequest request) {
         BannerQuangCao banner = bannerService.themBanner(request, null);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Thêm banner mới thành công", banner));
@@ -54,7 +55,7 @@ public class AdminBannerApiController {
 
     @PostMapping(consumes = {MediaType.MULTIPART_FORM_DATA_VALUE})
     public ResponseEntity<ApiResponse<BannerQuangCao>> themBannerMultipart(
-            @ModelAttribute BannerRequest request,
+            @Valid @ModelAttribute BannerRequest request,
             @RequestPart(value = "file", required = false) MultipartFile file) {
         BannerQuangCao banner = bannerService.themBanner(request, file);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -67,7 +68,7 @@ public class AdminBannerApiController {
     @PutMapping(value = "/{id}", consumes = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ApiResponse<BannerQuangCao>> capNhatBannerJson(
             @PathVariable Long id,
-            @RequestBody BannerRequest request) {
+            @Valid @RequestBody BannerRequest request) {
         BannerQuangCao banner = bannerService.capNhatBanner(id, request, null);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin banner thành công", banner));
     }
@@ -75,7 +76,7 @@ public class AdminBannerApiController {
     @PutMapping(value = "/{id}", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE})
     public ResponseEntity<ApiResponse<BannerQuangCao>> capNhatBannerMultipart(
             @PathVariable Long id,
-            @ModelAttribute BannerRequest request,
+            @Valid @ModelAttribute BannerRequest request,
             @RequestPart(value = "file", required = false) MultipartFile file) {
         BannerQuangCao banner = bannerService.capNhatBanner(id, request, file);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin banner thành công", banner));

@@ -19,12 +19,15 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class BannerServiceImpl implements BannerService {
 
     private static final Logger logger = LoggerFactory.getLogger(BannerServiceImpl.class);
+    private static final Set<String> ALLOWED_IMAGE_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".webp", ".gif");
     private final BannerQuangCaoRepository bannerQuangCaoRepository;
 
     public BannerServiceImpl(BannerQuangCaoRepository bannerQuangCaoRepository) {
@@ -53,16 +56,21 @@ public class BannerServiceImpl implements BannerService {
     @Override
     @Transactional
     public BannerQuangCao themBanner(BannerRequest request, MultipartFile file) {
+        if (request == null || !StringUtils.hasText(request.getTieuDe())) {
+            throw new IllegalArgumentException("Tiêu đề banner không được để trống.");
+        }
         String linkAnh = luuAnhHoacLayLink(request.getLinkAnhBanner(), file);
 
         if (!StringUtils.hasText(linkAnh)) {
             throw new IllegalArgumentException("Vui lòng tải lên ảnh banner hoặc cung cấp đường dẫn ảnh URL.");
         }
 
+        String linkChuyenHuong = sanitizeRedirectUrl(request.getLinkChuyenHuong());
+
         BannerQuangCao banner = BannerQuangCao.builder()
                 .tieuDe(request.getTieuDe().trim())
                 .linkAnhBanner(linkAnh)
-                .linkChuyenHuong(StringUtils.hasText(request.getLinkChuyenHuong()) ? request.getLinkChuyenHuong().trim() : "#")
+                .linkChuyenHuong(linkChuyenHuong)
                 .thuTuHienThi(request.getThuTuHienThi() != null ? request.getThuTuHienThi() : 0)
                 .kichHoat(request.getKichHoat() != null ? request.getKichHoat() : true)
                 .build();
@@ -85,7 +93,7 @@ public class BannerServiceImpl implements BannerService {
         }
 
         if (request.getLinkChuyenHuong() != null) {
-            banner.setLinkChuyenHuong(request.getLinkChuyenHuong().trim());
+            banner.setLinkChuyenHuong(sanitizeRedirectUrl(request.getLinkChuyenHuong()));
         }
 
         if (request.getThuTuHienThi() != null) {
@@ -114,23 +122,39 @@ public class BannerServiceImpl implements BannerService {
         bannerQuangCaoRepository.delete(banner);
     }
 
+    private String sanitizeRedirectUrl(String rawUrl) {
+        if (!StringUtils.hasText(rawUrl)) return "#";
+        String trimmed = rawUrl.trim();
+        if ("#".equals(trimmed) || trimmed.matches("^(https?://|/(?!/)).+")) {
+            return trimmed;
+        }
+        throw new IllegalArgumentException("Đường dẫn chuyển hướng banner không hợp lệ.");
+    }
+
     private String luuAnhHoacLayLink(String linkAnhFromBody, MultipartFile file) {
         if (file != null && !file.isEmpty()) {
+            String originalFileName = StringUtils.cleanPath(file.getOriginalFilename() != null ? file.getOriginalFilename() : "banner.png");
+            int dotIndex = originalFileName.lastIndexOf(".");
+            String fileExtension = dotIndex >= 0 ? originalFileName.substring(dotIndex).toLowerCase(Locale.ROOT) : "";
+            if (!ALLOWED_IMAGE_EXTENSIONS.contains(fileExtension)) {
+                throw new IllegalArgumentException("Chỉ chấp nhận tệp ảnh banner định dạng JPG, JPEG, PNG, WEBP hoặc GIF.");
+            }
+            String contentType = file.getContentType();
+            if (contentType != null && !contentType.isBlank()
+                    && (!contentType.toLowerCase(Locale.ROOT).startsWith("image/") || contentType.toLowerCase(Locale.ROOT).contains("svg"))) {
+                throw new IllegalArgumentException("Định dạng nội dung tệp ảnh banner không hợp lệ.");
+            }
             try {
-                Path uploadDir = Paths.get("uploads", "banners");
+                Path uploadDir = Paths.get("uploads", "banners").toAbsolutePath().normalize();
                 if (!Files.exists(uploadDir)) {
                     Files.createDirectories(uploadDir);
                 }
 
-                String originalFileName = StringUtils.cleanPath(file.getOriginalFilename() != null ? file.getOriginalFilename() : "banner.png");
-                String fileExtension = "";
-                int dotIndex = originalFileName.lastIndexOf(".");
-                if (dotIndex >= 0) {
-                    fileExtension = originalFileName.substring(dotIndex);
+                String uniqueFileName = UUID.randomUUID() + fileExtension;
+                Path targetLocation = uploadDir.resolve(uniqueFileName).normalize();
+                if (!targetLocation.startsWith(uploadDir)) {
+                    throw new IllegalArgumentException("Đường dẫn lưu tệp không hợp lệ.");
                 }
-
-                String uniqueFileName = UUID.randomUUID().toString() + fileExtension;
-                Path targetLocation = uploadDir.resolve(uniqueFileName);
 
                 try (InputStream inputStream = file.getInputStream()) {
                     Files.copy(inputStream, targetLocation, StandardCopyOption.REPLACE_EXISTING);
@@ -143,6 +167,13 @@ public class BannerServiceImpl implements BannerService {
             }
         }
 
-        return StringUtils.hasText(linkAnhFromBody) ? linkAnhFromBody.trim() : null;
+        if (StringUtils.hasText(linkAnhFromBody)) {
+            String trimmed = linkAnhFromBody.trim();
+            if (!trimmed.matches("^(https?://|/(?!/)).+")) {
+                throw new IllegalArgumentException("Link ảnh banner phải bắt đầu bằng http://, https:// hoặc đường dẫn nội bộ hợp lệ.");
+            }
+            return trimmed;
+        }
+        return null;
     }
 }

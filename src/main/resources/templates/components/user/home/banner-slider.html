@@ -3,15 +3,15 @@
 
 <body>
   <!-- ==================== HERO PROMOTION BANNER SLIDER ==================== -->
-  <section th:fragment="banner-slider" class="w-full pt-4 pb-6 relative overflow-hidden" id="hero-slider-section">
-    <div class="max-w-7xl mx-auto px-6 lg:px-margin-desktop">
+  <section th:fragment="banner-slider" class="w-full relative overflow-hidden" id="hero-slider-section">
+    <div class="w-full">
 
-      <!-- Carousel Wrapper -->
+      <!-- Carousel Wrapper (Full-bleed 100% width, no rounded corners) -->
       <div id="home-banner-carousel"
-        class="relative group rounded-2xl lg:rounded-3xl overflow-hidden shadow-[0_16px_40px_-14px_rgba(13,28,46,0.22)] border border-on-surface/10 bg-slate-950">
+        class="relative group w-full overflow-hidden bg-slate-950">
 
-        <!-- Slides Container (Stabilized aspect-ratio & min-height to prevent layout shift < 480px) -->
-        <div class="relative w-full min-h-[240px] h-[240px] sm:h-[360px] md:h-[420px] lg:h-[460px] overflow-hidden bg-slate-950">
+        <!-- Slides Container -->
+        <div class="relative w-full min-h-[320px] h-[320px] sm:h-[440px] md:h-[520px] lg:h-[600px] xl:h-[660px] overflow-hidden bg-slate-950">
 
           <!-- When banners exist in database -->
           <div th:if="${!#lists.isEmpty(banners)}" class="w-full h-full">
@@ -26,42 +26,44 @@
               <!-- Scrim Overlay (High contrast over any photo) -->
               <div
                 class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/65 to-slate-950/20 sm:bg-gradient-to-r sm:from-slate-950/90 sm:via-slate-950/65 sm:to-slate-950/15 flex items-end sm:items-center">
-                <div class="p-6 pb-12 sm:p-10 md:p-14 max-w-2xl text-white">
+                <div class="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
+                  <div class="py-8 pb-14 sm:py-12 max-w-3xl text-white">
 
-                  <!-- Tag Badge -->
-                  <div
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-white font-label-sm text-label-sm uppercase tracking-wider mb-3 border border-white/25">
-                    <span class="material-symbols-outlined text-[15px]">campaign</span>
-                    <span>Sự Kiện &amp; Khóa Học Mới</span>
+                    <!-- Tag Badge -->
+                    <div
+                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-white text-xs sm:text-sm font-bold uppercase tracking-wider mb-4 border border-white/25">
+                      <span class="material-symbols-outlined text-[17px]">campaign</span>
+                      <span>Sự Kiện &amp; Khóa Học Mới</span>
+                    </div>
+
+                    <!-- Banner Title -->
+                    <h2
+                      class="text-2xl sm:text-4xl md:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.15] mb-4 text-white text-balance drop-shadow-sm"
+                      th:text="${banner.tieuDe}">
+                      Tiêu đề chương trình ưu đãi
+                    </h2>
+
+                    <!-- Description / Subtitle -->
+                    <p
+                      class="hidden sm:block text-slate-100/95 text-base md:text-lg leading-relaxed mb-7 font-normal line-clamp-2 max-w-2xl text-balance">
+                      Đồng hành cùng học sinh bứt phá thành tích học tập với phương pháp hiện đại và đội ngũ gia sư hàng
+                      đầu.
+                    </p>
+
+                    <!-- CTA Button -->
+                    <div class="flex items-center gap-3.5">
+                      <a th:href="${banner.linkChuyenHuong ?: '#tim-gia-su'}"
+                        class="inline-flex items-center gap-2 px-6 py-3 sm:px-7 sm:py-3.5 rounded-full bg-tertiary-container hover:bg-tertiary text-on-tertiary font-bold text-sm sm:text-base transition-all duration-200 active:scale-[0.98] shadow-sm">
+                        <span>Khám Phá Ngay</span>
+                        <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+                      </a>
+                      <a href="#khoa-hoc-noi-bat"
+                        class="hidden sm:inline-flex items-center gap-1.5 px-5 py-3.5 rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md text-sm sm:text-base font-semibold transition-all duration-200 active:scale-[0.98] border border-white/25">
+                        <span>Xem Tất Cả Khóa Học</span>
+                      </a>
+                    </div>
+
                   </div>
-
-                  <!-- Banner Title -->
-                  <h2
-                    class="text-xl sm:text-3xl md:text-[38px] font-extrabold tracking-tight leading-[1.18] mb-3 text-white text-balance drop-shadow-sm"
-                    th:text="${banner.tieuDe}">
-                    Tiêu đề chương trình ưu đãi
-                  </h2>
-
-                  <!-- Description / Subtitle -->
-                  <p
-                    class="hidden sm:block text-slate-100/95 text-sm md:text-[15px] leading-relaxed mb-6 font-normal line-clamp-2 max-w-xl text-balance">
-                    Đồng hành cùng học sinh bứt phá thành tích học tập với phương pháp hiện đại và đội ngũ gia sư hàng
-                    đầu.
-                  </p>
-
-                  <!-- CTA Button -->
-                  <div class="flex items-center gap-3">
-                    <a th:href="${banner.linkChuyenHuong ?: '#tim-gia-su'}"
-                      class="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-full bg-tertiary-container hover:bg-tertiary text-on-tertiary font-bold text-xs sm:text-sm transition-all duration-200 active:scale-[0.98] shadow-sm">
-                      <span>Khám Phá Ngay</span>
-                      <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                    </a>
-                    <a href="#khoa-hoc-noi-bat"
-                      class="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-[0.98] border border-white/25">
-                      <span>Xem Tất Cả Khóa Học</span>
-                    </a>
-                  </div>
-
                 </div>
               </div>
 
@@ -70,19 +72,21 @@
 
           <!-- Fallback when no active banner exists -->
           <div th:if="${#lists.isEmpty(banners)}"
-            class="absolute inset-0 w-full h-full bg-gradient-to-r from-primary to-secondary flex items-center p-8 sm:p-14 text-white">
-            <div class="max-w-2xl">
-              <span
-                class="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-bold uppercase tracking-wider mb-3 inline-block">Chương
-                Trình Đào Tạo 2026</span>
-              <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight mb-3 text-balance">Kết Nối Học Tập Đột Phá Cùng StudyWithMe</h2>
-              <p class="text-slate-100/95 text-sm leading-relaxed mb-5">Học trực tuyến 1-kèm-1 và khoá học video bản quyền chất lượng cao.
-              </p>
-              <a href="#tim-gia-su"
-                class="px-5 py-2.5 rounded-full bg-tertiary-container hover:bg-tertiary text-white font-bold text-sm inline-flex items-center gap-2 transition-all active:scale-[0.98] shadow-sm">
-                <span>Tìm Gia Sư Ngay</span>
-                <span class="material-symbols-outlined text-[18px]">search</span>
-              </a>
+            class="absolute inset-0 w-full h-full bg-gradient-to-r from-primary to-secondary flex items-center text-white">
+            <div class="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
+              <div class="max-w-3xl">
+                <span
+                  class="px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs sm:text-sm font-bold uppercase tracking-wider mb-4 inline-block">Chương
+                  Trình Đào Tạo 2026</span>
+                <h2 class="text-3xl sm:text-5xl lg:text-[54px] font-extrabold leading-[1.15] mb-4 text-balance">Kết Nối Học Tập Đột Phá Cùng StudyWithMe</h2>
+                <p class="text-slate-100/95 text-base sm:text-lg leading-relaxed mb-6">Học trực tuyến 1-kèm-1 và khoá học video bản quyền chất lượng cao.
+                </p>
+                <a href="#tim-gia-su"
+                  class="px-6 py-3.5 rounded-full bg-tertiary-container hover:bg-tertiary text-white font-bold text-sm sm:text-base inline-flex items-center gap-2 transition-all active:scale-[0.98] shadow-sm">
+                  <span>Tìm Gia Sư Ngay</span>
+                  <span class="material-symbols-outlined text-[20px]">search</span>
+                </a>
+              </div>
             </div>
           </div>
 

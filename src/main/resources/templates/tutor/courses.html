@@ -909,10 +909,10 @@
           currentCourseData = data.data;
           renderCurriculum(data.data);
         } else {
-          container.innerHTML = `<div class="p-6 text-center text-primary text-xs font-bold">${data.message}</div>`;
+          container.innerHTML = `<div class="p-6 text-center text-primary text-xs font-bold">${escapeHtml(data.message || 'Không thể tải đề cương')}</div>`;
         }
       } catch (err) {
-        container.innerHTML = `<div class="p-6 text-center text-primary text-xs font-bold">Lỗi tải dữ liệu đề cương: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-6 text-center text-primary text-xs font-bold">Lỗi tải dữ liệu đề cương: ${escapeHtml(err.message)}</div>`;
       }
     }
 
@@ -1006,7 +1006,7 @@
                     </div>
                     <div class="flex items-center gap-3 text-[10px] text-on-surface-variant mt-0.5">
                       <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">schedule</span> ${Math.round((les.thoiLuongGiay || 900) / 60)} phút</span>
-                      <a href="${les.linkVideo}" target="_blank" class="text-tertiary hover:underline flex items-center gap-0.5">
+                      <a href="${escapeHtml((les.linkVideo && /^(https?:\/\/|\/(?!\/))/.test(les.linkVideo.trim())) ? les.linkVideo.trim() : '#')}" target="_blank" rel="noopener" class="text-tertiary hover:underline flex items-center gap-0.5">
                         <span class="material-symbols-outlined text-[12px]">link</span>
                         <span>Xem video</span>
                       </a>

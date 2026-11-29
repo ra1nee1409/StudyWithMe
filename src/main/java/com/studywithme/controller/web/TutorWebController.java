@@ -12,6 +12,7 @@ import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LichSuViTien;
 import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.enums.admin.LoaiGiaoDichVi;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.entity.enums.giaovien.LoaiLichDay;
 import com.studywithme.entity.enums.giaovien.ThuTrongTuan;
@@ -27,6 +28,7 @@ import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.LichDayGiaSuService;
 import com.studywithme.service.ProfileService;
 import com.studywithme.service.TutorKhoaHocService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -63,28 +65,39 @@ public class TutorWebController {
     private final LichDayGiaSuService lichDayGiaSuService;
     private final DatLich1k1Service datLich1k1Service;
 
-    private Optional<HoSoGiangVien> getHoSoByPrincipal(Principal principal) {
+    private static final Locale LOCALE_VN = Locale.of("vi", "VN");
+
+    // Tái sử dụng hoSoGiangVien đã nạp ở loadTutorCommonData để tránh lặp 2 truy vấn DB trên mỗi trang
+    private Optional<HoSoGiangVien> resolveHoSo(Model model, Principal principal) {
+        Object attr = model.getAttribute("hoSoGiangVien");
+        if (attr instanceof HoSoGiangVien hs) {
+            return Optional.of(hs);
+        }
         if (principal == null) return Optional.empty();
-        Optional<NguoiDung> userOpt = nguoiDungRepository.findByEmail(principal.getName());
-        return userOpt.flatMap(user -> hoSoGiangVienRepository.findByNguoiDungId(user.getId()));
+        return nguoiDungRepository.findByEmail(principal.getName())
+                .flatMap(user -> hoSoGiangVienRepository.findByNguoiDungId(user.getId()));
     }
 
     @ModelAttribute
-    public void loadTutorCommonData(Model model, Principal principal) {
+    public void loadTutorCommonData(Model model, Principal principal, HttpServletRequest request) {
+        // Bỏ qua các truy vấn sidebar trên POST (chỉ redirect)
+        if (request != null && !"GET".equalsIgnoreCase(request.getMethod())) {
+            return;
+        }
         String tutorName = "Giảng viên";
         long tongLopHoc = 0;
         long tongHocVien = 0;
         BigDecimal soDuVi = BigDecimal.ZERO;
+        NguoiDung currentUser = null;
         HoSoGiangVien hoSo = null;
 
         if (principal != null) {
-            Optional<NguoiDung> userOpt = nguoiDungRepository.findByEmail(principal.getName());
-            if (userOpt.isPresent()) {
-                NguoiDung user = userOpt.get();
-                tutorName = (user.getHoTen() != null && !user.getHoTen().isBlank()) ? user.getHoTen() : user.getEmail();
-                Optional<HoSoGiangVien> hoSoOpt = hoSoGiangVienRepository.findByNguoiDungId(user.getId());
-                if (hoSoOpt.isPresent()) {
-                    hoSo = hoSoOpt.get();
+            currentUser = nguoiDungRepository.findByEmail(principal.getName()).orElse(null);
+            if (currentUser != null) {
+                tutorName = (currentUser.getHoTen() != null && !currentUser.getHoTen().isBlank())
+                        ? currentUser.getHoTen() : currentUser.getEmail();
+                hoSo = hoSoGiangVienRepository.findByNguoiDungId(currentUser.getId()).orElse(null);
+                if (hoSo != null) {
                     tongLopHoc = lopHocTrucTuyenRepository.countByGiangVienId(hoSo.getId());
                     tongHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(hoSo.getId());
                     if (hoSo.getSoDuVi() != null) {
@@ -94,66 +107,46 @@ public class TutorWebController {
             }
         }
 
-        NumberFormat vnFormat = NumberFormat.getInstance(Locale.of("vi", "VN"));
         model.addAttribute("tutorName", tutorName);
-        model.addAttribute("currentUser", principal != null ? nguoiDungRepository.findByEmail(principal.getName()).orElse(null) : null);
+        model.addAttribute("currentUser", currentUser);
         model.addAttribute("tongLopHoc", tongLopHoc);
         model.addAttribute("tongHocVien", tongHocVien);
-        model.addAttribute("soDuViFormat", vnFormat.format(soDuVi));
+        model.addAttribute("soDuViFormat", NumberFormat.getInstance(LOCALE_VN).format(soDuVi));
         model.addAttribute("hoSoGiangVien", hoSo);
     }
 
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
-        List<LopHocTrucTuyen> danhSachLop = new ArrayList<>();
-        List<DangKyLopHoc> danhSachHocVien = new ArrayList<>();
-
-        if (hoSoOpt.isPresent()) {
-            Long giangVienId = hoSoOpt.get().getId();
-            danhSachLop = lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(giangVienId);
-            danhSachHocVien = dangKyLopHocRepository.findByLopHocGiangVienId(giangVienId);
-        }
-
-        model.addAttribute("danhSachLop", danhSachLop);
-        model.addAttribute("danhSachHocVien", danhSachHocVien);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        model.addAttribute("danhSachLop", hoSoOpt.map(hs -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachHocVien", hoSoOpt.map(hs -> dangKyLopHocRepository.findByLopHocGiangVienId(hs.getId())).orElseGet(ArrayList::new));
         return "tutor/dashboard";
     }
 
     @GetMapping({"/lop-hoc", "/classes"})
     public String classes(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
-        List<LopHocTrucTuyen> danhSachLop = hoSoOpt
-                .map(hoSo -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hoSo.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachLop", danhSachLop);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        model.addAttribute("danhSachLop", hoSoOpt.map(hs -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId())).orElseGet(ArrayList::new));
         return "tutor/classes";
     }
 
     @GetMapping({"/khoa-hoc", "/courses"})
     public String courses(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
-        List<KhoaHoc> danhSachKhoaHoc = new ArrayList<>();
-        long tongKhoaHoc = 0;
-        long daXuatBan = 0;
-        long choDuyet = 0;
-        long biTuChoi = 0;
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        List<KhoaHoc> danhSachKhoaHoc = hoSoOpt
+                .map(hs -> tutorKhoaHocService.layDanhSachKhoaHocCuaGiangVien(hs.getId()))
+                .orElseGet(ArrayList::new);
 
-        if (hoSoOpt.isPresent()) {
-            Long gvId = hoSoOpt.get().getId();
-            danhSachKhoaHoc = tutorKhoaHocService.layDanhSachKhoaHocCuaGiangVien(gvId);
-            tongKhoaHoc = danhSachKhoaHoc.size();
-            daXuatBan = danhSachKhoaHoc.stream().filter(k -> k.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN).count();
-            choDuyet = danhSachKhoaHoc.stream().filter(k -> k.getTrangThai() == TrangThaiKhoaHoc.CHO_DUYET).count();
-            biTuChoi = danhSachKhoaHoc.stream().filter(k -> k.getTrangThai() == TrangThaiKhoaHoc.TU_CHOI).count();
+        long daXuatBan = 0, choDuyet = 0, biTuChoi = 0;
+        for (KhoaHoc k : danhSachKhoaHoc) {
+            if (k.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN) daXuatBan++;
+            else if (k.getTrangThai() == TrangThaiKhoaHoc.CHO_DUYET) choDuyet++;
+            else if (k.getTrangThai() == TrangThaiKhoaHoc.TU_CHOI) biTuChoi++;
         }
 
-        List<DanhMuc> danhSachDanhMuc = danhMucRepository.findAll();
-
         model.addAttribute("danhSachKhoaHoc", danhSachKhoaHoc);
-        model.addAttribute("danhSachDanhMuc", danhSachDanhMuc);
-        model.addAttribute("kpiTongKhoaHoc", tongKhoaHoc);
+        model.addAttribute("danhSachDanhMuc", danhMucRepository.findAllByOrderByThuTuHienThiAsc());
+        model.addAttribute("kpiTongKhoaHoc", (long) danhSachKhoaHoc.size());
         model.addAttribute("kpiDaXuatBan", daXuatBan);
         model.addAttribute("kpiChoDuyet", choDuyet);
         model.addAttribute("kpiBiTuChoi", biTuChoi);
@@ -162,21 +155,20 @@ public class TutorWebController {
 
     @GetMapping({"/lich-day", "/schedule"})
     public String schedule(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
         List<LopHocTrucTuyen> danhSachLop = hoSoOpt
-                .map(hoSo -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hoSo.getId()))
-                .orElse(new ArrayList<>());
-
+                .map(hs -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId()))
+                .orElseGet(ArrayList::new);
         List<LichDaySlotDto> danhSachLichDay = hoSoOpt
-                .map(hoSo -> lichDayGiaSuService.layDanhSachLichDay(hoSo.getId()))
-                .orElse(new ArrayList<>());
+                .map(hs -> lichDayGiaSuService.layDanhSachLichDay(hs.getId()))
+                .orElseGet(ArrayList::new);
 
         java.util.Map<ThuTrongTuan, List<LichDaySlotDto>> slotsTheoThu = new java.util.EnumMap<>(ThuTrongTuan.class);
         for (ThuTrongTuan thu : ThuTrongTuan.values()) {
             slotsTheoThu.put(thu, new ArrayList<>());
         }
         for (LichDaySlotDto slot : danhSachLichDay) {
-            if (slot.getThuTrongTuan() != null && slotsTheoThu.containsKey(slot.getThuTrongTuan())) {
+            if (slot.getThuTrongTuan() != null) {
                 slotsTheoThu.get(slot.getThuTrongTuan()).add(slot);
             }
         }
@@ -191,14 +183,17 @@ public class TutorWebController {
 
     @GetMapping({"/ca-hoc", "/sessions"})
     public String caHoc(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
         List<DatLich1k1Dto> danhSachCaHoc = hoSoOpt
-                .map(hoSo -> datLich1k1Service.layDanhSachCaHocCuaGiaSu(hoSo.getId(), null))
-                .orElse(new ArrayList<>());
+                .map(hs -> datLich1k1Service.layDanhSachCaHocCuaGiaSu(hs.getId(), null))
+                .orElseGet(ArrayList::new);
 
-        long soCaChoXacNhan = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.CHO_XAC_NHAN).count();
-        long soCaSapDienRa = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY || c.getTrangThai() == TrangThaiDatLich.DANG_DIEN_RA).count();
-        long soCaHoanThanh = danhSachCaHoc.stream().filter(c -> c.getTrangThai() == TrangThaiDatLich.HOAN_THANH).count();
+        long soCaChoXacNhan = 0, soCaSapDienRa = 0, soCaHoanThanh = 0;
+        for (DatLich1k1Dto c : danhSachCaHoc) {
+            if (c.getTrangThai() == TrangThaiDatLich.CHO_XAC_NHAN) soCaChoXacNhan++;
+            else if (c.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY || c.getTrangThai() == TrangThaiDatLich.DANG_DIEN_RA) soCaSapDienRa++;
+            else if (c.getTrangThai() == TrangThaiDatLich.HOAN_THANH) soCaHoanThanh++;
+        }
 
         model.addAttribute("danhSachCaHoc", danhSachCaHoc);
         model.addAttribute("soCaChoXacNhan", soCaChoXacNhan);
@@ -209,41 +204,35 @@ public class TutorWebController {
 
     @GetMapping({"/hoc-vien", "/students"})
     public String students(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
-        List<DangKyLopHoc> danhSachHocVien = hoSoOpt
-                .map(hoSo -> dangKyLopHocRepository.findByLopHocGiangVienId(hoSo.getId()))
-                .orElse(new ArrayList<>());
-
-        model.addAttribute("danhSachHocVien", danhSachHocVien);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        model.addAttribute("danhSachHocVien", hoSoOpt.map(hs -> dangKyLopHocRepository.findByLopHocGiangVienId(hs.getId())).orElseGet(ArrayList::new));
         return "tutor/students";
     }
 
     @GetMapping({"/vi-tien", "/wallet"})
     public String wallet(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
         List<LichSuViTien> danhSachGiaoDich = hoSoOpt
-                .map(hoSo -> lichSuViTienRepository.findByGiangVienIdOrderByNgayTaoDesc(hoSo.getId()))
-                .orElse(new ArrayList<>());
+                .map(hs -> lichSuViTienRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId()))
+                .orElseGet(ArrayList::new);
 
         BigDecimal tongThuNhap = danhSachGiaoDich.stream()
+                .filter(gd -> gd.getLoaiGiaoDich() == LoaiGiaoDichVi.TIEN_BAN_KHOA_HOC
+                        || gd.getLoaiGiaoDich() == LoaiGiaoDichVi.TIEN_BAN_LOP_HOC
+                        || gd.getLoaiGiaoDich() == LoaiGiaoDichVi.TIEN_DAY_KEM_1K1)
                 .map(LichSuViTien::getSoTienBienDong)
                 .filter(tien -> tien != null && tien.compareTo(BigDecimal.ZERO) > 0)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        NumberFormat vnFormat = NumberFormat.getInstance(Locale.of("vi", "VN"));
         model.addAttribute("danhSachGiaoDich", danhSachGiaoDich);
-        model.addAttribute("tongThuNhapFormat", vnFormat.format(tongThuNhap));
+        model.addAttribute("tongThuNhapFormat", NumberFormat.getInstance(LOCALE_VN).format(tongThuNhap));
         return "tutor/wallet";
     }
 
     @GetMapping({"/ho-so", "/profile"})
     public String profile(Model model, Principal principal) {
-        Optional<HoSoGiangVien> hoSoOpt = getHoSoByPrincipal(principal);
-        List<ChungChiGiangVien> danhSachChungChi = new ArrayList<>();
-        if (hoSoOpt.isPresent()) {
-            danhSachChungChi = chungChiGiangVienRepository.findByGiangVienId(hoSoOpt.get().getId());
-        }
-        model.addAttribute("danhSachChungChi", danhSachChungChi);
+        Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        model.addAttribute("danhSachChungChi", hoSoOpt.map(hs -> chungChiGiangVienRepository.findByGiangVienId(hs.getId())).orElseGet(ArrayList::new));
         return "tutor/profile";
     }
 

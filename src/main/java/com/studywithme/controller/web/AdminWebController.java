@@ -7,7 +7,6 @@ import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
 import com.studywithme.entity.enums.shared.TrangThaiNguoiDung;
-import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.DanhGiaNhanXetRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
@@ -25,7 +24,11 @@ import com.studywithme.service.CauHinhHeThongService;
 import com.studywithme.service.DanhMucService;
 import com.studywithme.service.GiangVienKycService;
 import com.studywithme.service.ProfileService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -50,7 +53,6 @@ public class AdminWebController {
     private final NguoiDungRepository nguoiDungRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final KhoaHocRepository khoaHocRepository;
-    private final DangKyLopHocRepository dangKyLopHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final DanhGiaNhanXetRepository danhGiaNhanXetRepository;
     private final AdminThongKeService adminThongKeService;
@@ -65,9 +67,19 @@ public class AdminWebController {
     private final CauHinhHeThongService cauHinhHeThongService;
 
     @ModelAttribute
-    public void loadAdminCommonData(Model model, Principal principal) {
+    public void loadAdminCommonData(Model model, Principal principal, HttpServletRequest request) {
+        // Bỏ qua các truy vấn đếm sidebar trên POST (chỉ redirect)
+        if (request != null && !"GET".equalsIgnoreCase(request.getMethod())) {
+            return;
+        }
         model.addAttribute("adminName", principal != null ? principal.getName() : "Quản Trị Viên");
         model.addAttribute("currentUser", principal != null ? nguoiDungRepository.findByEmail(principal.getName()).orElse(null) : null);
+
+        // Trang dashboard tự lấy đủ các chỉ số qua layThongKeTongQuan(), tránh đếm trùng 5 lần
+        String uri = request != null ? request.getRequestURI() : "";
+        if ("/admin".equals(uri) || "/admin/".equals(uri) || "/admin/dashboard".equals(uri)) {
+            return;
+        }
         model.addAttribute("tongNguoiDung", nguoiDungRepository.count());
         model.addAttribute("tongGiaSu", hoSoGiangVienRepository.countByTrangThaiDuyet(TrangThaiGiangVien.DA_DUYET));
         model.addAttribute("hoSoChoDuyet", hoSoGiangVienRepository.countByTrangThaiDuyet(TrangThaiGiangVien.CHO_DUYET));
@@ -82,14 +94,19 @@ public class AdminWebController {
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model) {
         ThongKeTongQuanResponse thongKe = adminThongKeService.layThongKeTongQuan();
+        long khoaHocChoDuyet = Math.max(0,
+                thongKe.getTongYeuCauChoDuyet() - thongKe.getHoSoGiangVienChoDuyet() - thongKe.getLenhRutTienChoDuyet());
         model.addAttribute("thongKe", thongKe);
         model.addAttribute("tongDoanhThu", thongKe.getTongDoanhThu());
         model.addAttribute("tongNguoiDung", thongKe.getTongNguoiDung());
+        model.addAttribute("tongGiaSu", thongKe.getTongGiaSuDaDuyet());
         model.addAttribute("tongKhoaHoc", thongKe.getTongKhoaHocDangHoatDong());
+        model.addAttribute("tongLopHoc", thongKe.getTongCaHoc1k1());
         model.addAttribute("tongCaHoc1k1", thongKe.getTongCaHoc1k1());
         model.addAttribute("tongGiaSuDaDuyet", thongKe.getTongGiaSuDaDuyet());
         model.addAttribute("lenhRutTienChoDuyet", thongKe.getLenhRutTienChoDuyet());
         model.addAttribute("hoSoChoDuyet", thongKe.getHoSoGiangVienChoDuyet());
+        model.addAttribute("khoaHocChoDuyet", khoaHocChoDuyet);
         model.addAttribute("tongChoDuyet", thongKe.getTongYeuCauChoDuyet());
         model.addAttribute("topGiaSu", thongKe.getTopGiaSu());
         model.addAttribute("caHocGanDay", thongKe.getCaHocGanDay());
@@ -131,8 +148,12 @@ public class AdminWebController {
 
     @PostMapping({"/duyet-gia-su/{id}", "/tutors/{id}/approve"})
     public String duyetGiaSuAction(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        giangVienKycService.pheDuyetHoSo(id);
-        redirectAttributes.addFlashAttribute("message", "Đã phê duyệt hồ sơ gia sư và nâng quyền ROLE_GIANG_VIEN thành công!");
+        try {
+            giangVienKycService.pheDuyetHoSo(id);
+            redirectAttributes.addFlashAttribute("message", "Đã phê duyệt hồ sơ gia sư và nâng quyền ROLE_GIANG_VIEN thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể phê duyệt gia sư: " + e.getMessage());
+        }
         return "redirect:/admin/duyet-gia-su";
     }
 
@@ -140,8 +161,12 @@ public class AdminWebController {
     public String tuChoiGiaSuAction(@PathVariable Long id,
                                    @RequestParam(name = "lyDoTuChoi", required = false) String lyDoTuChoi,
                                    RedirectAttributes redirectAttributes) {
-        giangVienKycService.tuChoiHoSo(id, lyDoTuChoi);
-        redirectAttributes.addFlashAttribute("message", "Đã từ chối hồ sơ gia sư và lưu lý do thành công!");
+        try {
+            giangVienKycService.tuChoiHoSo(id, lyDoTuChoi);
+            redirectAttributes.addFlashAttribute("message", "Đã từ chối hồ sơ gia sư và lưu lý do thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể từ chối gia sư: " + e.getMessage());
+        }
         return "redirect:/admin/duyet-gia-su";
     }
 
@@ -200,9 +225,28 @@ public class AdminWebController {
     // 4. MỤC LỚP HỌC TRỰC TUYẾN (CHUYÊN BIỆT)
     // ==========================================
     @GetMapping("/lop-hoc")
-    public String lopHocPage(Model model) {
-        model.addAttribute("danhSachLopHoc", lopHocTrucTuyenRepository.findAll());
-        model.addAttribute("danhSachDanhGia", danhGiaNhanXetRepository.findAll());
+    public String lopHocPage(@RequestParam(name = "page", defaultValue = "0") int page,
+                             @RequestParam(name = "reviewPage", defaultValue = "0") int reviewPage,
+                             @RequestParam(name = "size", defaultValue = "20") int size,
+                             Model model) {
+        int safePage = Math.max(page, 0);
+        int safeReviewPage = Math.max(reviewPage, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+
+        Page<com.studywithme.entity.LopHocTrucTuyen> lopPage = lopHocTrucTuyenRepository.findAll(
+                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "ngayTao")));
+        Page<com.studywithme.entity.DanhGiaNhanXet> danhGiaPage = danhGiaNhanXetRepository.findAll(
+                PageRequest.of(safeReviewPage, safeSize, Sort.by(Sort.Direction.DESC, "ngayDanhGia")));
+
+        model.addAttribute("danhSachLopHoc", lopPage.getContent());
+        model.addAttribute("danhSachDanhGia", danhGiaPage.getContent());
+        model.addAttribute("tongLopHocTrang", lopPage.getTotalElements());
+        model.addAttribute("tongDanhGia", danhGiaPage.getTotalElements());
+        model.addAttribute("currentPage", safePage);
+        model.addAttribute("totalPages", lopPage.getTotalPages());
+        model.addAttribute("currentReviewPage", safeReviewPage);
+        model.addAttribute("totalReviewPages", danhGiaPage.getTotalPages());
+        model.addAttribute("pageSize", safeSize);
         return "admin/classes";
     }
 
@@ -220,8 +264,12 @@ public class AdminWebController {
 
     @PostMapping({"/khoa-hoc/{id}/phe-duyet", "/courses/{id}/approve"})
     public String pheDuyetKhoaHocAction(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        adminKhoaHocService.pheDuyetKhoaHoc(id);
-        redirectAttributes.addFlashAttribute("message", "Đã phê duyệt và xuất bản khóa học thành công!");
+        try {
+            adminKhoaHocService.pheDuyetKhoaHoc(id);
+            redirectAttributes.addFlashAttribute("message", "Đã phê duyệt và xuất bản khóa học thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể phê duyệt khóa học: " + e.getMessage());
+        }
         return "redirect:/admin/khoa-hoc/kiem-duyet";
     }
 
@@ -229,8 +277,12 @@ public class AdminWebController {
     public String tuChoiKhoaHocAction(@PathVariable Long id,
                                       @RequestParam(name = "lyDoTuChoi", required = false) String lyDoTuChoi,
                                       RedirectAttributes redirectAttributes) {
-        adminKhoaHocService.tuChoiKhoaHoc(id, lyDoTuChoi);
-        redirectAttributes.addFlashAttribute("message", "Đã từ chối khóa học và lưu lý do thành công!");
+        try {
+            adminKhoaHocService.tuChoiKhoaHoc(id, lyDoTuChoi);
+            redirectAttributes.addFlashAttribute("message", "Đã từ chối khóa học và lưu lý do thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể từ chối khóa học: " + e.getMessage());
+        }
         return "redirect:/admin/khoa-hoc/kiem-duyet";
     }
 
@@ -250,8 +302,12 @@ public class AdminWebController {
     public String xacNhanChuyenTienAction(@PathVariable Long id,
                                           @RequestParam(name = "ghiChuAdmin", required = false) String ghiChuAdmin,
                                           RedirectAttributes redirectAttributes) {
-        adminTaiChinhService.xacNhanChuyenTien(id, ghiChuAdmin);
-        redirectAttributes.addFlashAttribute("message", "Đã xác nhận giải ngân chuyển tiền thành công!");
+        try {
+            adminTaiChinhService.xacNhanChuyenTien(id, ghiChuAdmin);
+            redirectAttributes.addFlashAttribute("message", "Đã xác nhận giải ngân chuyển tiền thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể xác nhận chuyển tiền: " + e.getMessage());
+        }
         return "redirect:/admin/tai-chinh/rut-tien";
     }
 
@@ -259,8 +315,12 @@ public class AdminWebController {
     public String tuChoiRutTienAction(@PathVariable Long id,
                                       @RequestParam(name = "lyDoTuChoi") String lyDoTuChoi,
                                       RedirectAttributes redirectAttributes) {
-        adminTaiChinhService.tuChoiRutTien(id, lyDoTuChoi);
-        redirectAttributes.addFlashAttribute("message", "Đã từ chối lệnh rút tiền và hoàn tiền về ví giảng viên thành công!");
+        try {
+            adminTaiChinhService.tuChoiRutTien(id, lyDoTuChoi);
+            redirectAttributes.addFlashAttribute("message", "Đã từ chối lệnh rút tiền và hoàn tiền về ví giảng viên thành công!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể từ chối lệnh rút tiền: " + e.getMessage());
+        }
         return "redirect:/admin/tai-chinh/rut-tien";
     }
 
@@ -271,9 +331,25 @@ public class AdminWebController {
     public String dongTienPage(@RequestParam(name = "loai", required = false) String loai,
                                @RequestParam(name = "phanLoai", required = false) String phanLoai,
                                @RequestParam(name = "keyword", required = false) String keyword,
+                               @RequestParam(name = "page", defaultValue = "0") int page,
+                               @RequestParam(name = "size", defaultValue = "20") int size,
                                Model model) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+
+        List<com.studywithme.dto.response.DongTienGiaoDichDto> allFiltered =
+                adminTaiChinhService.layDanhSachDongTien(loai, phanLoai, keyword);
+        int totalItems = allFiltered.size();
+        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / safeSize);
+        int fromIndex = Math.min(safePage * safeSize, totalItems);
+        int toIndex = Math.min(fromIndex + safeSize, totalItems);
+
         model.addAttribute("thongKeDongTien", adminTaiChinhService.layThongKeDongTien());
-        model.addAttribute("danhSachDongTien", adminTaiChinhService.layDanhSachDongTien(loai, phanLoai, keyword));
+        model.addAttribute("danhSachDongTien", allFiltered.subList(fromIndex, toIndex));
+        model.addAttribute("tongGiaoDichLoc", totalItems);
+        model.addAttribute("currentPage", safePage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("pageSize", safeSize);
         model.addAttribute("tyLeHoaHongSan", cauHinhHeThongService.layTyLeHoaHongSan());
         model.addAttribute("currentLoai", loai != null ? loai : "TAT_CA");
         model.addAttribute("currentPhanLoai", phanLoai != null ? phanLoai : "TAT_CA");

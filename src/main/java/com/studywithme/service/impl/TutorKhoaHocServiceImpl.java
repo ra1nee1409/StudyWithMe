@@ -10,6 +10,7 @@ import com.studywithme.entity.DanhMuc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.giaovien.TrinhDoKhoaHoc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.BaiHocRepository;
 import com.studywithme.repository.ChuongHocRepository;
@@ -68,6 +69,8 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         DanhMuc danhMuc = danhMucRepository.findById(request.getDanhMucId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục môn học #" + request.getDanhMucId()));
 
+        kiemTraGiaKhoaHoc(request.getGiaGoc(), request.getGiaKhuyenMai());
+
         String slug = taoSlugDuyNhat(request.getDuongDanSlug(), request.getTieuDe());
 
         String defaultThumbnail = "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80";
@@ -81,7 +84,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .danhMuc(danhMuc)
                 .giangVien(giangVien)
                 .thePhanLoai(request.getThePhanLoai())
-                .trinhDo(request.getTrinhDo())
+                .trinhDo(request.getTrinhDo() != null ? request.getTrinhDo() : TrinhDoKhoaHoc.MOI_TRINH_DO)
                 .giaGoc(request.getGiaGoc())
                 .giaKhuyenMai(request.getGiaKhuyenMai())
                 .anhDaiDienKhoaHoc(anhDaiDien)
@@ -105,13 +108,15 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
         kiemTraQuyenSoHuu(kh, giangVienId);
 
+        kiemTraGiaKhoaHoc(request.getGiaGoc(), request.getGiaKhuyenMai());
+
         DanhMuc danhMuc = danhMucRepository.findById(request.getDanhMucId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục #" + request.getDanhMucId()));
 
         kh.setTieuDe(request.getTieuDe().trim());
         kh.setDanhMuc(danhMuc);
         kh.setThePhanLoai(request.getThePhanLoai());
-        kh.setTrinhDo(request.getTrinhDo());
+        kh.setTrinhDo(request.getTrinhDo() != null ? request.getTrinhDo() : TrinhDoKhoaHoc.MOI_TRINH_DO);
         kh.setGiaGoc(request.getGiaGoc());
         kh.setGiaKhuyenMai(request.getGiaKhuyenMai());
         if (request.getAnhDaiDienKhoaHoc() != null && !request.getAnhDaiDienKhoaHoc().isBlank()) {
@@ -131,6 +136,13 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học #" + khoaHocId));
 
         kiemTraQuyenSoHuu(kh, giangVienId);
+
+        if (kh.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN) {
+            throw new IllegalStateException("Khóa học đã được xuất bản, không thể gửi kiểm duyệt lại.");
+        }
+        if (kh.getTrangThai() == TrangThaiKhoaHoc.CHO_DUYET) {
+            throw new IllegalStateException("Khóa học đang ở trạng thái chờ kiểm duyệt.");
+        }
 
         if (chuongHocRepository.findByKhoaHocIdOrderByThuTuSapXepAsc(khoaHocId).isEmpty()) {
             throw new IllegalArgumentException("Khóa học cần có ít nhất 1 chương học trước khi gửi phê duyệt.");
@@ -174,9 +186,14 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
         kiemTraQuyenSoHuu(kh, giangVienId);
 
+        int nextOrder = (kh.getDanhSachChuongHoc() != null && !kh.getDanhSachChuongHoc().isEmpty())
+                ? kh.getDanhSachChuongHoc().stream()
+                        .mapToInt(c -> c.getThuTuSapXep() != null ? c.getThuTuSapXep() : 0)
+                        .max().orElse(0) + 1
+                : 1;
         int thuTu = (request.getThuTuSapXep() != null && request.getThuTuSapXep() > 0)
                 ? request.getThuTuSapXep()
-                : (kh.getDanhSachChuongHoc() != null ? kh.getDanhSachChuongHoc().size() + 1 : 1);
+                : nextOrder;
 
         ChuongHoc chuong = ChuongHoc.builder()
                 .khoaHoc(kh)
@@ -205,15 +222,24 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
         kiemTraQuyenSoHuu(chuong.getKhoaHoc(), giangVienId);
 
+        int nextLessonOrder = (chuong.getDanhSachBaiHoc() != null && !chuong.getDanhSachBaiHoc().isEmpty())
+                ? chuong.getDanhSachBaiHoc().stream()
+                        .mapToInt(b -> b.getThuTuSapXep() != null ? b.getThuTuSapXep() : 0)
+                        .max().orElse(0) + 1
+                : 1;
         int thuTu = (request.getThuTuSapXep() != null && request.getThuTuSapXep() > 0)
                 ? request.getThuTuSapXep()
-                : (chuong.getDanhSachBaiHoc() != null ? chuong.getDanhSachBaiHoc().size() + 1 : 1);
+                : nextLessonOrder;
+
+        int thoiLuong = (request.getThoiLuongGiay() != null && request.getThoiLuongGiay() >= 0)
+                ? request.getThoiLuongGiay()
+                : 600;
 
         BaiHoc baiHoc = BaiHoc.builder()
                 .chuongHoc(chuong)
                 .tieuDeBaiHoc(request.getTieuDeBaiHoc().trim())
                 .linkVideo(request.getLinkVideo().trim())
-                .thoiLuongGiay(request.getThoiLuongGiay() != null ? request.getThoiLuongGiay() : 600)
+                .thoiLuongGiay(thoiLuong)
                 .choPhepHocThu(request.getChoPhepHocThu() != null ? request.getChoPhepHocThu() : false)
                 .thuTuSapXep(thuTu)
                 .build();
@@ -247,10 +273,27 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         }
     }
 
+    private void kiemTraGiaKhoaHoc(BigDecimal giaGoc, BigDecimal giaKhuyenMai) {
+        if (giaGoc == null || giaGoc.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Giá gốc khóa học phải lớn hơn hoặc bằng 0.");
+        }
+        if (giaKhuyenMai != null) {
+            if (giaKhuyenMai.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Giá khuyến mãi không được âm.");
+            }
+            if (giaKhuyenMai.compareTo(giaGoc) > 0) {
+                throw new IllegalArgumentException("Giá khuyến mãi không được lớn hơn giá gốc.");
+            }
+        }
+    }
+
     private String taoSlugDuyNhat(String inputSlug, String tieuDe) {
         String base = (inputSlug != null && !inputSlug.isBlank()) ? toSlug(inputSlug) : toSlug(tieuDe);
         if (base.isBlank()) {
             base = "khoa-hoc-" + UUID.randomUUID().toString().substring(0, 8);
+        }
+        if (base.length() > 240) {
+            base = base.substring(0, 240);
         }
 
         String candidate = base;

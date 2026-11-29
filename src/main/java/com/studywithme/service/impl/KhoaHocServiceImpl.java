@@ -6,7 +6,6 @@ import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.service.KhoaHocService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -75,10 +74,13 @@ public class KhoaHocServiceImpl implements KhoaHocService {
         if (danhMucId == null) {
             return List.of();
         }
-        return khoaHocRepository.findTop4ByDanhMucIdAndIdNotAndTrangThaiOrderByTongSoHocVienDesc(
+        long excludeId = khoaHocId != null ? khoaHocId : -1L;
+        List<KhoaHoc> list = khoaHocRepository.findTop4ByDanhMucIdAndIdNotAndTrangThaiOrderByTongSoHocVienDesc(
                 danhMucId,
-                khoaHocId,
+                excludeId,
                 TrangThaiKhoaHoc.DA_XUAT_BAN);
+        list.forEach(this::khoiTaoDeCuong);
+        return list;
     }
 
     @Override

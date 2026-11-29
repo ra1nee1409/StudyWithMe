@@ -9,6 +9,7 @@ import java.util.List;
 @Repository
 public interface BaiHocRepository extends JpaRepository<BaiHoc, Long> {
     List<BaiHoc> findByChuongHocIdOrderByThuTuSapXepAsc(Long chuongHocId);
+    List<BaiHoc> findByChuongHocKhoaHocIdOrderByChuongHocThuTuSapXepAscThuTuSapXepAsc(Long khoaHocId);
     List<BaiHoc> findByChuongHocKhoaHocIdAndChoPhepHocThuTrue(Long khoaHocId);
     long countByChuongHocKhoaHocId(Long khoaHocId);
 }

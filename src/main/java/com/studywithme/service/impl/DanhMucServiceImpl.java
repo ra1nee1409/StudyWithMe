@@ -6,6 +6,7 @@ import com.studywithme.entity.DanhMuc;
 import com.studywithme.entity.enums.shared.LoaiDanhMuc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.DanhMucRepository;
+import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.service.DanhMucService;
@@ -30,22 +31,38 @@ public class DanhMucServiceImpl implements DanhMucService {
     private final DanhMucRepository danhMucRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final DatLich1k1Repository datLich1k1Repository;
 
     public DanhMucServiceImpl(DanhMucRepository danhMucRepository,
                               KhoaHocRepository khoaHocRepository,
-                              LopHocTrucTuyenRepository lopHocTrucTuyenRepository) {
+                              LopHocTrucTuyenRepository lopHocTrucTuyenRepository,
+                              DatLich1k1Repository datLich1k1Repository) {
         this.danhMucRepository = danhMucRepository;
         this.khoaHocRepository = khoaHocRepository;
         this.lopHocTrucTuyenRepository = lopHocTrucTuyenRepository;
+        this.datLich1k1Repository = datLich1k1Repository;
     }
 
     @Override
     @Transactional(readOnly = true)
     @Cacheable("cayDanhMuc")
     public List<DanhMucResponse> layCayDanhMuc() {
-        List<DanhMuc> rootList = danhMucRepository.findByDanhMucChaIsNullOrderByThuTuHienThiAsc();
-        return rootList.stream()
-                .map(this::chuyenThanhResponseDeQuy)
+        List<DanhMuc> allList = danhMucRepository.findAllByOrderByThuTuHienThiAsc();
+        Map<Long, Long> khoaHocCounts = toCountMap(khoaHocRepository.countKhoaHocGroupByDanhMucId());
+        Map<Long, Long> lopHocCounts = toCountMap(lopHocTrucTuyenRepository.countLopHocGroupByDanhMucId());
+
+        Map<Long, List<DanhMuc>> childrenByParentId = new HashMap<>();
+        List<DanhMuc> roots = new ArrayList<>();
+        for (DanhMuc dm : allList) {
+            if (dm.getDanhMucCha() == null) {
+                roots.add(dm);
+            } else {
+                childrenByParentId.computeIfAbsent(dm.getDanhMucCha().getId(), k -> new ArrayList<>()).add(dm);
+            }
+        }
+
+        return roots.stream()
+                .map(root -> buildTreeResponse(root, childrenByParentId, khoaHocCounts, lopHocCounts))
                 .collect(Collectors.toList());
     }
 
@@ -54,8 +71,12 @@ public class DanhMucServiceImpl implements DanhMucService {
     @Cacheable("danhMucPhang")
     public List<DanhMucResponse> layTatCaDanhMucPhang() {
         List<DanhMuc> allList = danhMucRepository.findAllByOrderByThuTuHienThiAsc();
+        Map<Long, Long> khoaHocCounts = toCountMap(khoaHocRepository.countKhoaHocGroupByDanhMucId());
+        Map<Long, Long> lopHocCounts = toCountMap(lopHocTrucTuyenRepository.countLopHocGroupByDanhMucId());
         return allList.stream()
-                .map(this::chuyenThanhResponseDonGian)
+                .map(dm -> chuyenThanhResponseDonGian(dm,
+                        khoaHocCounts.getOrDefault(dm.getId(), 0L),
+                        lopHocCounts.getOrDefault(dm.getId(), 0L)))
                 .collect(Collectors.toList());
     }
 
@@ -194,6 +215,12 @@ public class DanhMucServiceImpl implements DanhMucService {
                     + "' vì đang có " + soLopHoc + " lớp học trực tuyến trực thuộc.");
         }
 
+        // 4. Kiểm tra ca học kèm 1-1 liên kết
+        if (datLich1k1Repository.existsByMonHocId(id)) {
+            throw new IllegalArgumentException("Không thể xóa danh mục '" + danhMuc.getTenDanhMuc()
+                    + "' vì đang có ca học kèm 1-1 liên kết với môn học này.");
+        }
+
         danhMucRepository.delete(danhMuc);
         logger.info(">>> Đã xóa danh mục ID {}: {}", id, danhMuc.getTenDanhMuc());
     }
@@ -214,6 +241,42 @@ public class DanhMucServiceImpl implements DanhMucService {
         stats.put("tongKhoaHoc", tongKhoaHoc);
         stats.put("tongLopHoc", tongLopHoc);
         return stats;
+    }
+
+    private DanhMucResponse buildTreeResponse(DanhMuc dm,
+                                              Map<Long, List<DanhMuc>> childrenByParentId,
+                                              Map<Long, Long> khoaHocCounts,
+                                              Map<Long, Long> lopHocCounts) {
+        List<DanhMuc> children = childrenByParentId.getOrDefault(dm.getId(), List.of());
+        List<DanhMucResponse> childrenResponses = children.stream()
+                .map(child -> buildTreeResponse(child, childrenByParentId, khoaHocCounts, lopHocCounts))
+                .collect(Collectors.toList());
+
+        return DanhMucResponse.builder()
+                .id(dm.getId())
+                .tenDanhMuc(dm.getTenDanhMuc())
+                .duongDanSlug(dm.getDuongDanSlug())
+                .danhMucChaId(dm.getDanhMucCha() != null ? dm.getDanhMucCha().getId() : null)
+                .tenDanhMucCha(dm.getDanhMucCha() != null ? dm.getDanhMucCha().getTenDanhMuc() : null)
+                .loaiDanhMuc(dm.getLoaiDanhMuc())
+                .loaiDanhMucTen(layTenLoaiDanhMuc(dm.getLoaiDanhMuc()))
+                .linkIcon(dm.getLinkIcon())
+                .thuTuHienThi(dm.getThuTuHienThi())
+                .kichHoat(dm.getKichHoat())
+                .soKhoaHoc(khoaHocCounts.getOrDefault(dm.getId(), 0L))
+                .soLopHoc(lopHocCounts.getOrDefault(dm.getId(), 0L))
+                .danhSachDanhMucCon(childrenResponses)
+                .build();
+    }
+
+    private Map<Long, Long> toCountMap(List<Object[]> rows) {
+        Map<Long, Long> result = new HashMap<>();
+        for (Object[] row : rows) {
+            if (row[0] != null) {
+                result.put(((Number) row[0]).longValue(), row[1] != null ? ((Number) row[1]).longValue() : 0L);
+            }
+        }
+        return result;
     }
 
     private DanhMucResponse chuyenThanhResponseDeQuy(DanhMuc dm) {
@@ -243,9 +306,13 @@ public class DanhMucServiceImpl implements DanhMucService {
     }
 
     private DanhMucResponse chuyenThanhResponseDonGian(DanhMuc dm) {
-        long soKhoaHoc = khoaHocRepository.countByDanhMucId(dm.getId());
-        long soLopHoc = lopHocTrucTuyenRepository.countByDanhMucId(dm.getId());
+        return chuyenThanhResponseDonGian(
+                dm,
+                khoaHocRepository.countByDanhMucId(dm.getId()),
+                lopHocTrucTuyenRepository.countByDanhMucId(dm.getId()));
+    }
 
+    private DanhMucResponse chuyenThanhResponseDonGian(DanhMuc dm, long soKhoaHoc, long soLopHoc) {
         return DanhMucResponse.builder()
                 .id(dm.getId())
                 .tenDanhMuc(dm.getTenDanhMuc())
@@ -296,6 +363,9 @@ public class DanhMucServiceImpl implements DanhMucService {
         String baseSlug = StringUtils.hasText(inputSlug) ? toSlug(inputSlug) : toSlug(tenDanhMuc);
         if (!StringUtils.hasText(baseSlug)) {
             baseSlug = "danh-muc-" + System.currentTimeMillis();
+        }
+        if (baseSlug.length() > 90) {
+            baseSlug = baseSlug.substring(0, 90);
         }
 
         String candidateSlug = baseSlug;

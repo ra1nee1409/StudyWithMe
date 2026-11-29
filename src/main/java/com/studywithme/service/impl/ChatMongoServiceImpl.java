@@ -14,7 +14,9 @@ import com.studywithme.repository.mongo.TinNhanMongoRepository;
 import com.studywithme.service.ChatMongoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -49,34 +51,29 @@ public class ChatMongoServiceImpl implements ChatMongoService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy người nhận với ID: " + request.getNguoiNhanId()));
 
-        // 1. Tìm hoặc tạo cuộc trò chuyện
-        CuocTroChuyenMongo cuocTroChuyen = cuocTroChuyenMongoRepository
-                .findConversationBetweenUsers(nguoiGuiId, request.getNguoiNhanId())
-                .orElseGet(() -> {
-                    CuocTroChuyenMongo newConv = CuocTroChuyenMongo.builder()
-                            .nguoiDung1Id(nguoiGuiId)
-                            .tenNguoiDung1(nguoiGui.getHoTen())
-                            .avatarNguoiDung1(nguoiGui.getAnhDaiDien())
-                            .nguoiDung2Id(request.getNguoiNhanId())
-                            .tenNguoiDung2(nguoiNhan.getHoTen())
-                            .avatarNguoiDung2(nguoiNhan.getAnhDaiDien())
-                            .ngayTao(LocalDateTime.now())
-                            .build();
-                    return cuocTroChuyenMongoRepository.save(newConv);
-                });
+        LoaiTinNhan loaiTinNhan = request.getLoaiTinNhan() != null ? request.getLoaiTinNhan() : LoaiTinNhan.VAN_BAN;
+        if (loaiTinNhan == LoaiTinNhan.VAN_BAN && (request.getNoiDung() == null || request.getNoiDung().isBlank())) {
+            throw new IllegalArgumentException("Nội dung tin nhắn không được để trống.");
+        }
+
+        // 1. Tìm hoặc tạo cuộc trò chuyện (chuẩn hóa cặp ID tăng dần để khớp unique
+        // compound index)
+        CuocTroChuyenMongo cuocTroChuyen = findOrCreateCanonicalConversation(nguoiGui, nguoiNhan);
 
         // 2. Tạo tin nhắn mới trên MongoDB
         Map<String, Object> duLieuDinhKem = request.getDuLieuDinhKem();
-        if (request.getLoaiTinNhan() == LoaiTinNhan.DE_XUAT_CA_HOC) {
-            Map<String, Object> proposalMeta = duLieuDinhKem != null ? new java.util.HashMap<>(duLieuDinhKem) : new java.util.HashMap<>();
-            // Gắn đúng HoSoGiangVien.id của bên là gia sư để học viên bấm "Chấp nhận & Đặt ca" không bị nhầm NguoiDung.id
+        if (loaiTinNhan == LoaiTinNhan.DE_XUAT_CA_HOC) {
+            Map<String, Object> proposalMeta = duLieuDinhKem != null ? new java.util.HashMap<>(duLieuDinhKem)
+                    : new java.util.HashMap<>();
+            // Gắn đúng HoSoGiangVien.id của bên là gia sư để học viên bấm "Chấp nhận & Đặt
+            // ca" không bị nhầm NguoiDung.id
             hoSoGiangVienRepository.findByNguoiDungId(nguoiGuiId)
                     .or(() -> hoSoGiangVienRepository.findByNguoiDungId(request.getNguoiNhanId()))
                     .ifPresent(gv -> proposalMeta.put("giangVienId", gv.getId()));
             duLieuDinhKem = proposalMeta;
         }
 
-        String previewContent = (request.getLoaiTinNhan() == LoaiTinNhan.DE_XUAT_CA_HOC)
+        String previewContent = (loaiTinNhan == LoaiTinNhan.DE_XUAT_CA_HOC)
                 ? "[Đề xuất ca học 1-1]"
                 : (request.getNoiDung() != null ? request.getNoiDung().trim() : "");
 
@@ -87,7 +84,7 @@ public class ChatMongoServiceImpl implements ChatMongoService {
                 .avatarNguoiGui(nguoiGui.getAnhDaiDien())
                 .nguoiNhanId(request.getNguoiNhanId())
                 .noiDung(previewContent)
-                .loaiTinNhan(request.getLoaiTinNhan() != null ? request.getLoaiTinNhan() : LoaiTinNhan.VAN_BAN)
+                .loaiTinNhan(loaiTinNhan)
                 .duLieuDinhKem(duLieuDinhKem)
                 .daDoc(false)
                 .thoiGianGui(LocalDateTime.now())
@@ -108,32 +105,34 @@ public class ChatMongoServiceImpl implements ChatMongoService {
         cuocTroChuyenMongoRepository.save(cuocTroChuyen);
 
         TinNhanDto resultDto = mapToTinNhanDto(savedMessage, nguoiGuiId);
+        TinNhanDto recipientDto = mapToTinNhanDto(savedMessage, request.getNguoiNhanId());
 
         // 4. Phát tán tin nhắn thời gian thực qua WebSocket STOMP (0s delay)
         try {
             messagingTemplate.convertAndSend("/topic/conversations/" + cuocTroChuyen.getId(), resultDto);
-            messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/messages", resultDto);
-            messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/conversations", layDanhSachCuocTroChuyen(request.getNguoiNhanId()));
-            messagingTemplate.convertAndSend("/topic/users/" + nguoiGuiId + "/conversations", layDanhSachCuocTroChuyen(nguoiGuiId));
+            messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/messages", recipientDto);
+            messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/conversations",
+                    layDanhSachCuocTroChuyen(request.getNguoiNhanId()));
+            messagingTemplate.convertAndSend("/topic/users/" + nguoiGuiId + "/conversations",
+                    layDanhSachCuocTroChuyen(nguoiGuiId));
         } catch (Exception e) {
             log.warn("Không thể gửi tin nhắn qua WebSocket: {}", e.getMessage());
         }
 
         // 5. Bắn In-app Notification cho người nhận
         try {
-            String notificationContent = request.getLoaiTinNhan() == com.studywithme.entity.enums.shared.LoaiTinNhan.DE_XUAT_CA_HOC
+            String notificationContent = loaiTinNhan == LoaiTinNhan.DE_XUAT_CA_HOC
                     ? "Đã gửi một đề xuất ca học kèm 1-1 cho bạn."
-                    : (request.getNoiDung() != null && request.getNoiDung().length() > 60
-                        ? request.getNoiDung().substring(0, 60) + "..."
-                        : request.getNoiDung());
+                    : (previewContent.length() > 60
+                            ? previewContent.substring(0, 60) + "..."
+                            : previewContent);
 
             thongBaoService.taoThongBao(
                     request.getNguoiNhanId(),
                     "Tin nhắn mới từ " + nguoiGui.getHoTen(),
                     notificationContent,
                     com.studywithme.entity.enums.shared.LoaiThongBao.TIN_NHAN_MOI,
-                    "/chat?userId=" + nguoiGuiId
-            );
+                    "/chat?userId=" + nguoiGuiId);
         } catch (Exception e) {
             log.warn("Không thể tạo thông báo tin nhắn mới: {}", e.getMessage());
         }
@@ -184,7 +183,7 @@ public class ChatMongoServiceImpl implements ChatMongoService {
 
         if (!Objects.equals(conv.getNguoiDung1Id(), currentUserId)
                 && !Objects.equals(conv.getNguoiDung2Id(), currentUserId)) {
-            throw new IllegalArgumentException("Bạn không có quyền truy cập cuộc trò chuyện này.");
+            throw new AccessDeniedException("Bạn không có quyền truy cập cuộc trò chuyện này.");
         }
 
         List<TinNhanMongo> messages = tinNhanMongoRepository
@@ -197,26 +196,38 @@ public class ChatMongoServiceImpl implements ChatMongoService {
         CuocTroChuyenMongo conv = cuocTroChuyenMongoRepository.findById(cuocTroChuyenId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện"));
 
+        if (!Objects.equals(conv.getNguoiDung1Id(), currentUserId)
+                && !Objects.equals(conv.getNguoiDung2Id(), currentUserId)) {
+            throw new AccessDeniedException("Bạn không có quyền đánh dấu đã đọc cuộc trò chuyện này.");
+        }
+
         List<TinNhanMongo> unreadList = tinNhanMongoRepository
                 .findByCuocTroChuyenIdAndNguoiNhanIdAndDaDocFalse(cuocTroChuyenId, currentUserId);
 
-        for (TinNhanMongo m : unreadList) {
-            m.setDaDoc(true);
+        if (!unreadList.isEmpty()) {
+            for (TinNhanMongo m : unreadList) {
+                m.setDaDoc(true);
+            }
+            tinNhanMongoRepository.saveAll(unreadList);
         }
-        tinNhanMongoRepository.saveAll(unreadList);
 
-        if (Objects.equals(conv.getNguoiDung1Id(), currentUserId)) {
-            conv.setSoTinChuaDocUser1(0);
-        } else {
-            conv.setSoTinChuaDocUser2(0);
+        boolean isUser1 = Objects.equals(conv.getNguoiDung1Id(), currentUserId);
+        int currentUnread = isUser1 ? conv.getSoTinChuaDocUser1() : conv.getSoTinChuaDocUser2();
+        if (currentUnread > 0) {
+            if (isUser1) {
+                conv.setSoTinChuaDocUser1(0);
+            } else {
+                conv.setSoTinChuaDocUser2(0);
+            }
+            cuocTroChuyenMongoRepository.save(conv);
         }
-        cuocTroChuyenMongoRepository.save(conv);
 
         if (!unreadList.isEmpty()) {
             try {
                 messagingTemplate.convertAndSend("/topic/conversations/" + cuocTroChuyenId + "/seen",
                         (Object) Map.of("cuocTroChuyenId", cuocTroChuyenId, "readerId", currentUserId));
-                messagingTemplate.convertAndSend("/topic/users/" + currentUserId + "/conversations", (Object) layDanhSachCuocTroChuyen(currentUserId));
+                messagingTemplate.convertAndSend("/topic/users/" + currentUserId + "/conversations",
+                        (Object) layDanhSachCuocTroChuyen(currentUserId));
             } catch (Exception e) {
                 log.warn("Không thể phát tán sự kiện đã đọc qua WebSocket: {}", e.getMessage());
             }
@@ -237,20 +248,7 @@ public class ChatMongoServiceImpl implements ChatMongoService {
         NguoiDung target = nguoiDungRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng đối phương"));
 
-        CuocTroChuyenMongo conv = cuocTroChuyenMongoRepository
-                .findConversationBetweenUsers(currentUserId, targetUserId)
-                .orElseGet(() -> {
-                    CuocTroChuyenMongo newC = CuocTroChuyenMongo.builder()
-                            .nguoiDung1Id(currentUserId)
-                            .tenNguoiDung1(me.getHoTen())
-                            .avatarNguoiDung1(me.getAnhDaiDien())
-                            .nguoiDung2Id(targetUserId)
-                            .tenNguoiDung2(target.getHoTen())
-                            .avatarNguoiDung2(target.getAnhDaiDien())
-                            .ngayTao(LocalDateTime.now())
-                            .build();
-                    return cuocTroChuyenMongoRepository.save(newC);
-                });
+        CuocTroChuyenMongo conv = findOrCreateCanonicalConversation(me, target);
 
         boolean isUser1 = Objects.equals(conv.getNguoiDung1Id(), currentUserId);
         return CuocTroChuyenDto.builder()
@@ -262,6 +260,30 @@ public class ChatMongoServiceImpl implements ChatMongoService {
                 .thoiGianTinNhanCuoi(conv.getThoiGianTinNhanCuoi())
                 .soTinChuaDoc(isUser1 ? conv.getSoTinChuaDocUser1() : conv.getSoTinChuaDocUser2())
                 .build();
+    }
+
+    private CuocTroChuyenMongo findOrCreateCanonicalConversation(NguoiDung uA, NguoiDung uB) {
+        return cuocTroChuyenMongoRepository
+                .findConversationBetweenUsers(uA.getId(), uB.getId())
+                .orElseGet(() -> {
+                    NguoiDung first = uA.getId() < uB.getId() ? uA : uB;
+                    NguoiDung second = uA.getId() < uB.getId() ? uB : uA;
+                    CuocTroChuyenMongo newConv = CuocTroChuyenMongo.builder()
+                            .nguoiDung1Id(first.getId())
+                            .tenNguoiDung1(first.getHoTen())
+                            .avatarNguoiDung1(first.getAnhDaiDien())
+                            .nguoiDung2Id(second.getId())
+                            .tenNguoiDung2(second.getHoTen())
+                            .avatarNguoiDung2(second.getAnhDaiDien())
+                            .ngayTao(LocalDateTime.now())
+                            .build();
+                    try {
+                        return cuocTroChuyenMongoRepository.save(newConv);
+                    } catch (DuplicateKeyException ex) {
+                        return cuocTroChuyenMongoRepository.findConversationBetweenUsers(uA.getId(), uB.getId())
+                                .orElseThrow(() -> ex);
+                    }
+                });
     }
 
     private TinNhanDto mapToTinNhanDto(TinNhanMongo m, Long currentUserId) {

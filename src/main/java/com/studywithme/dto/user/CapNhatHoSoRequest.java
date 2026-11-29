@@ -15,7 +15,7 @@ public class CapNhatHoSoRequest {
     @Size(max = 100, message = "Họ và tên không được vượt quá 100 ký tự")
     private String hoTen;
 
-    @Size(max = 20, message = "Số điện thoại không được vượt quá 20 ký tự")
+    @Size(max = 15, message = "Số điện thoại không được vượt quá 15 ký tự")
     private String soDienThoai;
 
     @Size(max = 500, message = "Đường dẫn ảnh đại diện không hợp lệ")

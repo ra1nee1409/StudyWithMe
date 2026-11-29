@@ -35,12 +35,18 @@ public class ThongBaoServiceImpl implements ThongBaoService {
         NguoiDung nguoiDung = nguoiDungRepository.findById(nguoiDungId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng ID: " + nguoiDungId));
 
+        String safeTieuDe = tieuDe != null ? tieuDe.trim() : "Thông báo hệ thống";
+        if (safeTieuDe.length() > 255) safeTieuDe = safeTieuDe.substring(0, 255);
+        String safeNoiDung = noiDung != null ? noiDung.trim() : "";
+        if (safeNoiDung.length() > 1000) safeNoiDung = safeNoiDung.substring(0, 997) + "...";
+        String safeUrl = (url != null && url.length() > 500) ? url.substring(0, 500) : url;
+
         ThongBao thongBao = ThongBao.builder()
                 .nguoiDung(nguoiDung)
-                .tieuDe(tieuDe)
-                .noiDung(noiDung)
+                .tieuDe(safeTieuDe)
+                .noiDung(safeNoiDung)
                 .loaiThongBao(loai != null ? loai : LoaiThongBao.HE_THONG)
-                .duongDanLienKet(url)
+                .duongDanLienKet(safeUrl)
                 .daDoc(false)
                 .build();
 
@@ -60,7 +66,7 @@ public class ThongBaoServiceImpl implements ThongBaoService {
     @Override
     @Transactional(readOnly = true)
     public List<ThongBaoDto> layDanhSachThongBao(Long nguoiDungId, int limit) {
-        int pageSize = limit > 0 ? limit : 10;
+        int pageSize = limit > 0 ? Math.min(limit, 100) : 10;
         List<ThongBao> list = thongBaoRepository.findByNguoiDungIdOrderByThoiGianTaoDesc(
                 nguoiDungId, PageRequest.of(0, pageSize));
         return list.stream().map(this::mapToDto).collect(Collectors.toList());

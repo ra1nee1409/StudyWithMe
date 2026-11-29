@@ -8,11 +8,13 @@ import com.studywithme.entity.enums.giaovien.LoaiLichDay;
 import com.studywithme.entity.enums.giaovien.ThuTrongTuan;
 import com.studywithme.entity.enums.giaovien.TrangThaiLichDay;
 import com.studywithme.exception.ResourceNotFoundException;
+import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.LichDayGiaSuRepository;
 import com.studywithme.service.LichDayGiaSuService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
 
     private final LichDayGiaSuRepository lichDayGiaSuRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
+    private final DatLich1k1Repository datLich1k1Repository;
 
     @Override
     @Transactional(readOnly = true)
@@ -82,12 +85,19 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
             }
         }
 
+        if (request.getHocPhiMoiGio() != null && request.getHocPhiMoiGio().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Học phí mỗi giờ phải lớn hơn 0!");
+        }
+
         LichDayGiaSu slotEntity;
         if (request.getId() != null) {
             slotEntity = lichDayGiaSuRepository.findById(request.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ ID: " + request.getId()));
             if (!slotEntity.getGiangVien().getId().equals(giangVienId)) {
-                throw new IllegalArgumentException("Bạn không có quyền chỉnh sửa khung giờ này!");
+                throw new AccessDeniedException("Bạn không có quyền chỉnh sửa khung giờ này!");
+            }
+            if (slotEntity.getTrangThai() == TrangThaiLichDay.DA_DAT) {
+                throw new IllegalStateException("Không thể chỉnh sửa khung giờ đã có học viên đặt!");
             }
         } else {
             slotEntity = LichDayGiaSu.builder()
@@ -113,7 +123,10 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ ID: " + slotId));
 
         if (!slot.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền xóa khung giờ này!");
+            throw new AccessDeniedException("Bạn không có quyền xóa khung giờ này!");
+        }
+        if (slot.getTrangThai() == TrangThaiLichDay.DA_DAT || datLich1k1Repository.existsByLichDayGiaSuId(slotId)) {
+            throw new IllegalStateException("Không thể xóa khung giờ đã có ca học 1-1 liên kết. Hãy chọn tạm khóa thay vì xóa.");
         }
 
         lichDayGiaSuRepository.delete(slot);
@@ -127,7 +140,10 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ ID: " + slotId));
 
         if (!slot.getGiangVien().getId().equals(giangVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền thay đổi trạng thái khung giờ này!");
+            throw new AccessDeniedException("Bạn không có quyền thay đổi trạng thái khung giờ này!");
+        }
+        if (slot.getTrangThai() == TrangThaiLichDay.DA_DAT) {
+            throw new IllegalStateException("Không thể khóa/mở khung giờ đã được học viên đặt!");
         }
 
         if (slot.getTrangThai() == TrangThaiLichDay.CON_TRONG) {

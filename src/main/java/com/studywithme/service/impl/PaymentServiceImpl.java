@@ -3,6 +3,7 @@ package com.studywithme.service.impl;
 import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.cart.PaymentResultDto;
 import com.studywithme.entity.*;
+import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.entity.enums.shared.PhuongThucThanhToan;
 import com.studywithme.entity.enums.shared.TrangThaiThanhToan;
@@ -19,16 +20,20 @@ import vn.payos.model.v2.paymentRequests.PaymentLink;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PaymentServiceImpl implements PaymentService {
 
+    private static final AtomicLong FREE_ORDER_CODE_SEQ = new AtomicLong(System.currentTimeMillis() % 10_000_000_000L);
+
     private final DonHangRepository donHangRepository;
     private final ChiTietDonHangRepository chiTietDonHangRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     private final PayOsService payOsService;
 
     @Override
@@ -39,22 +44,38 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("Đơn hàng phải chứa ít nhất 1 khóa học.");
         }
 
-        List<KhoaHoc> khoaHocs = khoaHocRepository.findAllById(courseIds);
-        if (khoaHocs.isEmpty()) {
-            throw new ResourceNotFoundException("Không tìm thấy khóa học hợp lệ trong giỏ hàng.");
+        List<Long> distinctIds = courseIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (distinctIds.isEmpty()) {
+            throw new IllegalArgumentException("Danh sách mã khóa học không hợp lệ.");
+        }
+
+        List<KhoaHoc> khoaHocs = khoaHocRepository.findAllById(distinctIds);
+        if (khoaHocs.size() != distinctIds.size()) {
+            throw new ResourceNotFoundException("Một hoặc nhiều khóa học trong giỏ hàng không tồn tại.");
         }
 
         BigDecimal tongTien = BigDecimal.ZERO;
         for (KhoaHoc kh : khoaHocs) {
+            if (kh.getTrangThai() != TrangThaiKhoaHoc.DA_XUAT_BAN) {
+                throw new IllegalArgumentException("Khóa học '" + kh.getTieuDe() + "' hiện chưa được xuất bản để mua.");
+            }
+            if (ghiDanhKhoaHocRepository.existsByNguoiDungIdAndKhoaHocId(nguoiDung.getId(), kh.getId())) {
+                throw new IllegalArgumentException("Bạn đã sở hữu khóa học '" + kh.getTieuDe() + "' trước đó.");
+            }
+            if (kh.getGiangVien() != null && kh.getGiangVien().getNguoiDung() != null
+                    && kh.getGiangVien().getNguoiDung().getId().equals(nguoiDung.getId())) {
+                throw new IllegalArgumentException("Bạn không thể tự mua khóa học do chính mình tạo.");
+            }
             BigDecimal gia = (kh.getGiaKhuyenMai() != null && kh.getGiaKhuyenMai().compareTo(BigDecimal.ZERO) >= 0)
                     ? kh.getGiaKhuyenMai()
                     : (kh.getGiaGoc() != null ? kh.getGiaGoc() : BigDecimal.ZERO);
-            if (gia != null) {
-                tongTien = tongTien.add(gia);
+            if (gia.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Giá khóa học không hợp lệ.");
             }
+            tongTien = tongTien.add(gia);
         }
 
-        String maDonHang = "SWM-" + System.currentTimeMillis();
+        String maDonHang = "SWM-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         DonHang donHang = DonHang.builder()
                 .maDonHang(maDonHang)
@@ -82,7 +103,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         // Trường hợp đặc biệt: Khóa học miễn phí (0 đ) - kích hoạt ngay không qua payOS
         if (tongTien.compareTo(BigDecimal.ZERO) <= 0) {
-            long freeOrderCode = Long.parseLong(String.valueOf(System.currentTimeMillis()).substring(3));
+            long freeOrderCode = FREE_ORDER_CODE_SEQ.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis() % 10_000_000_000L));
             donHang.setOrderCodePayos(freeOrderCode);
             donHangRepository.save(donHang);
 
@@ -152,14 +173,43 @@ public class PaymentServiceImpl implements PaymentService {
                     .build();
         }
 
+        if (donHang.getTrangThaiThanhToan() != TrangThaiThanhToan.CHO_THANH_TOAN) {
+            return PaymentResultDto.builder()
+                    .thanhCong(false)
+                    .maDonHang(donHang.getMaDonHang())
+                    .maLoi(donHang.getTrangThaiThanhToan().name())
+                    .thongDiep("Đơn hàng đã bị hủy hoặc không ở trạng thái chờ thanh toán.")
+                    .soTien(donHang.getTongTienThanhToan())
+                    .build();
+        }
+
         // 2. Nếu chưa, tra cứu trực tiếp trạng thái đơn hàng từ payOS Server
         PaymentLink linkInfo = payOsService.layThongTinThanhToan(orderCode);
         if (linkInfo != null && linkInfo.getStatus() != null) {
             String statusName = linkInfo.getStatus().name();
 
             if ("PAID".equalsIgnoreCase(statusName)) {
-                long amountVal = donHang.getTongTienThanhToan() != null ? donHang.getTongTienThanhToan().longValue() : 0L;
-                payOsService.kichHoatDonHang(orderCode, String.valueOf(orderCode), amountVal);
+                long expectedVal = donHang.getTongTienThanhToan() != null ? donHang.getTongTienThanhToan().longValue() : 0L;
+                Long amountPaid = linkInfo.getAmountPaid();
+                if (expectedVal > 0 && (amountPaid == null || amountPaid < expectedVal)) {
+                    return PaymentResultDto.builder()
+                            .thanhCong(false)
+                            .maDonHang(donHang.getMaDonHang())
+                            .maLoi("AMOUNT_MISMATCH")
+                            .thongDiep("Số tiền đã thanh toán trên PayOS chưa đủ tổng giá trị đơn hàng.")
+                            .soTien(donHang.getTongTienThanhToan())
+                            .build();
+                }
+                boolean activated = payOsService.kichHoatDonHang(orderCode, String.valueOf(orderCode), amountPaid != null ? amountPaid : expectedVal);
+                if (!activated) {
+                    return PaymentResultDto.builder()
+                            .thanhCong(false)
+                            .maDonHang(donHang.getMaDonHang())
+                            .maLoi("ACTIVATION_FAILED")
+                            .thongDiep("Không thể kích hoạt đơn hàng. Vui lòng liên hệ hỗ trợ.")
+                            .soTien(donHang.getTongTienThanhToan())
+                            .build();
+                }
 
                 return PaymentResultDto.builder()
                         .thanhCong(true)

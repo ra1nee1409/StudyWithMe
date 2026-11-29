@@ -3,7 +3,9 @@ package com.studywithme.controller.api;
 import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.response.DanhMucResponse;
 import com.studywithme.dto.response.TopKhoaHocDto;
+import com.studywithme.entity.BaiHoc;
 import com.studywithme.entity.BannerQuangCao;
+import com.studywithme.entity.ChuongHoc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LopHocTrucTuyen;
@@ -13,7 +15,6 @@ import com.studywithme.service.BannerService;
 import com.studywithme.service.DanhMucService;
 import com.studywithme.service.GiaSuService;
 import com.studywithme.service.KhoaHocService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -99,8 +100,10 @@ public class PublicApiController {
             sortObj = Sort.by(Sort.Direction.DESC, "diemDanhGiaTrungBinh");
         }
 
-        Pageable pageable = PageRequest.of(Math.max(0, page), size, sortObj);
-        Page<KhoaHoc> ketQua = khoaHocService.locKhoaHoc(keyword, danhMucId, thePhanLoai, giaMin, giaMax, soSaoMin, pageable);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
+        Page<KhoaHoc> ketQua = khoaHocService.locKhoaHoc(keyword, danhMucId, thePhanLoai, giaMin, giaMax, soSaoMin, pageable)
+                .map(this::sanitizePublicKhoaHoc);
         return ResponseEntity.ok(ApiResponse.success("Tìm kiếm khóa học thành công", ketQua));
     }
 
@@ -109,7 +112,7 @@ public class PublicApiController {
      */
     @GetMapping("/khoa-hoc/{slug}")
     public ResponseEntity<ApiResponse<KhoaHoc>> layChiTietKhoaHoc(@PathVariable String slug) {
-        KhoaHoc khoaHoc = khoaHocService.layChiTietKhoaHocTheoSlug(slug);
+        KhoaHoc khoaHoc = sanitizePublicKhoaHoc(khoaHocService.layChiTietKhoaHocTheoSlug(slug));
         return ResponseEntity.ok(ApiResponse.success("Lấy chi tiết khóa học thành công", khoaHoc));
     }
 
@@ -157,7 +160,8 @@ public class PublicApiController {
         Sort sortObj = "cu-nhat".equals(sort)
                 ? Sort.by(Sort.Direction.ASC, "ngayTao")
                 : ("ten-az".equals(sort) ? Sort.by(Sort.Direction.ASC, "nguoiDung.hoTen") : Sort.by(Sort.Direction.DESC, "ngayTao"));
-        Pageable pageable = PageRequest.of(Math.max(0, page), size, sortObj);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
         Page<HoSoGiangVien> ketQua = giaSuService.locGiaSu(keyword, loaiChungChi, pageable);
         return ResponseEntity.ok(ApiResponse.success("Tìm kiếm gia sư thành công", ketQua));
     }
@@ -185,7 +189,51 @@ public class PublicApiController {
      */
     @GetMapping("/giang-vien/{id}/khoa-hoc")
     public ResponseEntity<ApiResponse<List<KhoaHoc>>> layKhoaHocCuaGiaSu(@PathVariable Long id) {
-        List<KhoaHoc> khoaHoc = giaSuService.layKhoaHocCuaGiaSu(id);
+        List<KhoaHoc> khoaHoc = giaSuService.layKhoaHocCuaGiaSu(id).stream()
+                .map(this::sanitizePublicKhoaHoc)
+                .toList();
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách khóa học thành công", khoaHoc));
+    }
+
+    // Clone shallow copy so non-preview paid video URLs are never leaked without mutating managed JPA entities
+    private KhoaHoc sanitizePublicKhoaHoc(KhoaHoc src) {
+        if (src == null) return null;
+        List<ChuongHoc> safeChapters = src.getDanhSachChuongHoc() == null ? List.of() : src.getDanhSachChuongHoc().stream()
+                .map(ch -> ChuongHoc.builder()
+                        .id(ch.getId())
+                        .tieuDeChuong(ch.getTieuDeChuong())
+                        .thuTuSapXep(ch.getThuTuSapXep())
+                        .danhSachBaiHoc(ch.getDanhSachBaiHoc() == null ? List.of() : ch.getDanhSachBaiHoc().stream()
+                                .map(bh -> BaiHoc.builder()
+                                        .id(bh.getId())
+                                        .tieuDeBaiHoc(bh.getTieuDeBaiHoc())
+                                        .linkVideo(Boolean.TRUE.equals(bh.getChoPhepHocThu()) ? bh.getLinkVideo() : null)
+                                        .thoiLuongGiay(bh.getThoiLuongGiay())
+                                        .choPhepHocThu(bh.getChoPhepHocThu())
+                                        .thuTuSapXep(bh.getThuTuSapXep())
+                                        .build())
+                                .toList())
+                        .build())
+                .toList();
+        return KhoaHoc.builder()
+                .id(src.getId())
+                .giangVien(src.getGiangVien())
+                .danhMuc(src.getDanhMuc())
+                .tieuDe(src.getTieuDe())
+                .duongDanSlug(src.getDuongDanSlug())
+                .thePhanLoai(src.getThePhanLoai())
+                .moTaChiTiet(src.getMoTaChiTiet())
+                .anhDaiDienKhoaHoc(src.getAnhDaiDienKhoaHoc())
+                .giaGoc(src.getGiaGoc())
+                .giaKhuyenMai(src.getGiaKhuyenMai())
+                .trinhDo(src.getTrinhDo())
+                .trangThai(src.getTrangThai())
+                .tongSoHocVien(src.getTongSoHocVien())
+                .diemDanhGiaTrungBinh(src.getDiemDanhGiaTrungBinh())
+                .tongSoDanhGia(src.getTongSoDanhGia())
+                .danhSachChuongHoc(safeChapters)
+                .ngayTao(src.getNgayTao())
+                .ngayCapNhat(src.getNgayCapNhat())
+                .build();
     }
 }

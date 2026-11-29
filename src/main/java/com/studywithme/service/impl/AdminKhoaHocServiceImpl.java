@@ -11,7 +11,6 @@ import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.service.AdminKhoaHocService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -10,6 +10,7 @@ import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.LichDayGiaSuService;
+import com.studywithme.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class StudentDatLichApiController {
     private final DatLich1k1Service datLich1k1Service;
     private final LichDayGiaSuService lichDayGiaSuService;
     private final NguoiDungRepository nguoiDungRepository;
+    private final PaymentService paymentService;
 
     private NguoiDung getUserFromPrincipal(Principal principal) {
         if (principal == null) {
@@ -60,6 +62,7 @@ public class StudentDatLichApiController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<DatLich1k1Dto>>> layDanhSachCaHocHocVien(Principal principal) {
         NguoiDung student = getUserFromPrincipal(principal);
+        paymentService.dongBoCaHoc1k1ChoThanhToanHocVien(student.getId());
         List<DatLich1k1Dto> list = datLich1k1Service.layDanhSachCaHocCuaHocVien(student.getId());
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách ca học thành công", list));
     }

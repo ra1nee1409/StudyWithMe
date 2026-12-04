@@ -26,7 +26,7 @@
     <!-- Right Controls -->
     <div class="flex items-center gap-3">
       <!-- Quick Navigation -->
-      <a th:href="@{/student/ca-hoc}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-bold text-on-surface transition">
+      <a th:href="${isTutor} ? @{/tutor/ca-hoc} : @{/student/ca-hoc}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-bold text-on-surface transition">
         <span class="material-symbols-outlined text-[16px] text-primary">calendar_month</span>
         <span>Ca học 1-1</span>
       </a>
@@ -279,6 +279,7 @@
     /*<![CDATA[*/
     const currentUserId = /*[[${currentUserId}]]*/ 0;
     const currentUserName = /*[[${currentUserName}]]*/ '';
+    const currentTutorProfileId = /*[[${currentTutorProfileId}]]*/ null;
     let activeConvId = /*[[${activeConvId}]]*/ null;
     let activeTargetUserId = /*[[${activeTargetUserId}]]*/ null;
     let activeTargetUserName = '';
@@ -517,7 +518,7 @@
               </div>
               ${ghiChu ? `<p class="text-[11px] bg-surface-container-low p-2 rounded-lg mt-1 italic">"${escapeHtml(ghiChu)}"</p>` : ''}
             </div>
-            ${!isMe ? `
+            ${!isMe && !(currentTutorProfileId && Number(giangVienId) === Number(currentTutorProfileId)) ? `
               <button type="button"
                       data-gv-id="${escapeHtml(String(giangVienId ?? ''))}"
                       data-bat-dau="${escapeHtml(String(d.thoiGianBatDau ?? ''))}"
@@ -530,8 +531,8 @@
                 <span>Chấp nhận & Đặt ca ngay</span>
               </button>
             ` : `
-              <div class="text-center text-[11px] text-on-surface-variant font-medium py-1 bg-surface-container-low rounded-lg">
-                Bạn đã gửi đề xuất này
+              <div class="text-center text-[11px] text-on-surface-variant font-medium py-1 px-2 bg-surface-container-low rounded-lg">
+                ${isMe ? 'Bạn đã gửi đề xuất này' : 'Đề xuất lịch từ học viên — gửi thẻ đề xuất từ phía gia sư để học viên xác nhận đặt ca'}
               </div>
             `}
           </div>`;

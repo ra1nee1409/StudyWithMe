@@ -356,10 +356,15 @@
         </div>
 
         <div>
-          <label class="block font-bold text-on-surface mb-1">Ảnh bìa khóa học (URL Thumbnail)</label>
-          <input type="url" id="create-anhDaiDienKhoaHoc" placeholder="https://images.unsplash.com/photo-..."
+          <label class="block font-bold text-on-surface mb-1">Ảnh bìa khóa học (Tải từ máy hoặc dán URL)</label>
+          <input type="file" id="create-anhDaiDienKhoaHoc-file" accept="image/jpeg,image/png,image/webp,image/gif"
+                 onchange="uploadCourseThumbnail(this, 'create')"
+                 class="w-full px-3 py-1.5 mb-2 rounded-xl bg-surface-container-low border border-surface-container text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-tertiary-container/15 file:text-tertiary file:font-bold">
+          <input type="text" id="create-anhDaiDienKhoaHoc" placeholder="https://images.unsplash.com/photo-... hoặc /uploads/courses/..."
+                 oninput="updateCourseThumbPreview('create', this.value)"
                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
-          <p class="text-[10px] text-outline mt-1">Gợi ý: Dán đường dẫn ảnh thumbnail sắc nét (tỉ lệ 16:9).</p>
+          <img id="create-thumb-preview" src="" alt="Xem trước ảnh bìa" class="hidden mt-2 w-full h-32 object-cover rounded-xl border border-surface-container">
+          <p class="text-[10px] text-outline mt-1">Ảnh tải lên sẽ lưu riêng tại thư mục <code>uploads/courses/</code> (JPG, PNG, WEBP, GIF; tối đa 10MB).</p>
         </div>
 
         <div>
@@ -437,8 +442,12 @@
         </div>
 
         <div>
-          <label class="block font-bold text-on-surface mb-1">Ảnh bìa khóa học (URL Thumbnail)</label>
-          <input type="url" id="edit-anhDaiDienKhoaHoc" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
+          <label class="block font-bold text-on-surface mb-1">Ảnh bìa khóa học (Tải từ máy hoặc dán URL)</label>
+          <input type="file" id="edit-anhDaiDienKhoaHoc-file" accept="image/jpeg,image/png,image/webp,image/gif"
+                 onchange="uploadCourseThumbnail(this, 'edit')"
+                 class="w-full px-3 py-1.5 mb-2 rounded-xl bg-surface-container-low border border-surface-container text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-tertiary-container/15 file:text-tertiary file:font-bold">
+          <input type="text" id="edit-anhDaiDienKhoaHoc" placeholder="https://images.unsplash.com/photo-... hoặc /uploads/courses/..." oninput="updateCourseThumbPreview('edit', this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
+          <img id="edit-thumb-preview" src="" alt="Xem trước ảnh bìa" class="hidden mt-2 w-full h-32 object-cover rounded-xl border border-surface-container">
         </div>
 
         <div>
@@ -770,6 +779,42 @@
       }
     }
 
+    function updateCourseThumbPreview(mode, url) {
+      const img = document.getElementById(mode + '-thumb-preview');
+      if (!img) return;
+      const trimmed = (url || '').trim();
+      if (trimmed && /^(https?:\/\/|\/(?!\/))/.test(trimmed)) {
+        img.src = trimmed;
+        img.classList.remove('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+      }
+    }
+
+    async function uploadCourseThumbnail(input, mode) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'courses');
+      try {
+        const res = await fetch('/api/uploads/image', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok && data.status === 'success' && data.data && data.data.url) {
+          document.getElementById(mode + '-anhDaiDienKhoaHoc').value = data.data.url;
+          updateCourseThumbPreview(mode, data.data.url);
+          showToast('Đã tải ảnh bìa vào thư mục uploads/courses!');
+        } else {
+          showToast((data && data.message) || 'Không thể tải ảnh bìa lên', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối khi tải ảnh: ' + err.message, 'error');
+      } finally {
+        input.value = '';
+      }
+    }
+
     /* Modal 2: Edit Course */
     async function openEditCourseModal(courseId) {
       try {
@@ -785,6 +830,7 @@
           document.getElementById('edit-giaKhuyenMai').value = c.giaKhuyenMai || '';
           document.getElementById('edit-thePhanLoai').value = c.thePhanLoai || '';
           document.getElementById('edit-anhDaiDienKhoaHoc').value = c.anhDaiDienKhoaHoc || '';
+          updateCourseThumbPreview('edit', c.anhDaiDienKhoaHoc || '');
           document.getElementById('edit-moTaChiTiet').value = c.moTaChiTiet || '';
 
           document.getElementById('modal-edit-course').classList.remove('hidden');

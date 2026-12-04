@@ -62,8 +62,8 @@
             </div>
           </div>
           <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${soLopDangHoc ?: 0}">0</span>
-            <span class="text-xs text-on-surface-variant font-medium">lớp trực tuyến</span>
+            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${(soLopDangHoc ?: 0) + (soCaHoc1k1 ?: 0)}">0</span>
+            <span class="text-xs text-on-surface-variant font-medium">lớp &amp; ca 1-1</span>
           </div>
         </a>
 
@@ -104,7 +104,7 @@
             </div>
           </div>
           <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${#lists.size(danhSachDangKy)}">0</span>
+            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${#lists.size(danhSachDangKy) + #lists.size(danhSachCaHoc1k1)}">0</span>
             <span class="text-xs text-on-surface-variant font-medium">thầy cô phụ trách</span>
           </div>
         </a>
@@ -137,7 +137,7 @@
         </div>
       </section>
 
-      <section th:if="${#lists.isEmpty(danhSachDangKy)}" class="bg-surface-card border border-dashed border-surface-container p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <section th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="bg-surface-card border border-dashed border-surface-container p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-4 text-center sm:text-left">
           <div class="w-12 h-12 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[26px]">school</span>
@@ -168,7 +168,7 @@
             </a>
           </div>
 
-          <div th:if="${#lists.isEmpty(danhSachDangKy)}" class="p-8 text-center bg-surface-container-low/40 rounded-xl border border-dashed border-surface-container">
+          <div th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="p-8 text-center bg-surface-container-low/40 rounded-xl border border-dashed border-surface-container">
             <span class="material-symbols-outlined text-3xl text-outline mb-1">menu_book</span>
             <p class="text-xs font-semibold text-on-surface">Bạn chưa đăng ký lớp học nào</p>
             <p class="text-[11px] text-on-surface-variant mt-0.5 mb-3">Tìm kiếm gia sư theo môn học và lớp để bắt đầu buổi học đầu tiên.</p>
@@ -176,6 +176,33 @@
               <span class="material-symbols-outlined text-[16px]">search</span>
               <span>Tìm lớp học</span>
             </a>
+          </div>
+
+          <div th:if="${!#lists.isEmpty(danhSachCaHoc1k1)}" class="space-y-3">
+            <div th:each="ca : ${#lists.size(danhSachCaHoc1k1) > 3 ? danhSachCaHoc1k1.subList(0, 3) : danhSachCaHoc1k1}"
+                 class="p-4 rounded-xl bg-surface-container-low/60 border border-surface-container/50 hover:border-primary/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 font-black flex items-center justify-center shrink-0 text-xs">1-1</div>
+                <div>
+                  <h3 class="text-sm font-bold text-on-surface" th:text="${ca.tenMonHoc != null ? ca.tenMonHoc : 'Ca học kèm 1-1'}">Ca học kèm 1-1</h3>
+                  <p class="text-xs text-on-surface-variant flex items-center gap-2 mt-0.5 flex-wrap">
+                    <span th:text="'Gia sư: ' + ${ca.tenGiangVien ?: 'Thầy/Cô'}">Gia sư</span>
+                    <span>•</span>
+                    <span class="text-primary font-semibold" th:text="${#temporals.format(ca.thoiGianBatDau, 'dd/MM/yyyy HH:mm')}">30/11/2026</span>
+                    <span>•</span>
+                    <span class="text-status-success font-semibold" th:text="${ca.trangThaiMoTa ?: ''}">Đã ký quỹ</span>
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <a th:if="${ca.linkPhongHoc != null and !ca.linkPhongHoc.isBlank()}" th:href="${ca.linkPhongHoc}" target="_blank"
+                   class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-all flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">videocam</span>
+                  <span>Vào Meet</span>
+                </a>
+                <a th:href="@{/student/ca-hoc}" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-container transition-all">Chi tiết</a>
+              </div>
+            </div>
           </div>
 
           <div th:unless="${#lists.isEmpty(danhSachDangKy)}" class="space-y-3">
@@ -212,10 +239,26 @@
               <a th:href="@{/student/lich-hoc}" class="text-xs font-bold text-primary hover:underline">Chi tiết</a>
             </div>
 
-            <div th:if="${#lists.isEmpty(danhSachDangKy)}" class="p-6 text-center bg-surface-container-low/40 rounded-xl border border-dashed border-surface-container">
+            <div th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="p-6 text-center bg-surface-container-low/40 rounded-xl border border-dashed border-surface-container">
               <span class="material-symbols-outlined text-3xl text-outline mb-1">event_busy</span>
               <p class="text-xs font-semibold text-on-surface">Chưa có ca học nào</p>
               <p class="text-[11px] text-on-surface-variant mt-0.5">Đăng ký lớp học để xem lịch học tại đây.</p>
+            </div>
+
+            <div th:if="${!#lists.isEmpty(danhSachCaHoc1k1)}" class="space-y-2.5">
+              <a th:each="ca : ${#lists.size(danhSachCaHoc1k1) > 3 ? danhSachCaHoc1k1.subList(0, 3) : danhSachCaHoc1k1}"
+                 th:href="@{/student/ca-hoc}"
+                 class="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all">
+                <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">event_available</span>
+                </div>
+                <div class="min-w-0 flex-1 text-xs">
+                  <p class="font-bold text-on-surface truncate" th:text="${ca.tenGiangVien ?: 'Ca học 1-1'}">Gia sư</p>
+                  <p class="text-[11px] text-primary font-semibold"
+                     th:text="${#temporals.format(ca.thoiGianBatDau, 'dd/MM HH:mm') + ' - ' + #temporals.format(ca.thoiGianKetThuc, 'HH:mm')}">30/11 13:35</p>
+                  <p class="text-[10px] text-emerald-700 font-semibold" th:text="${ca.trangThaiMoTa ?: ''}">Đã ký quỹ</p>
+                </div>
+              </a>
             </div>
 
             <div th:unless="${#lists.isEmpty(danhSachDangKy)}" class="space-y-3">

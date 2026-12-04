@@ -211,6 +211,10 @@ class StudentCaHocAndPaymentIntegrationTest {
         DatLich1k1 escrowed = datLich1k1Repository.findById(caHoc.getId()).orElseThrow();
         assertEquals(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY, escrowed.getTrangThai());
 
+        // Giả lập buổi học đã kết thúc trước khi gia sư hoàn tất giải ngân
+        escrowed.setThoiGianKetThuc(LocalDateTime.now().minusMinutes(5));
+        datLich1k1Repository.save(escrowed);
+
         // Gia sư hoàn tất ca học -> Giải ngân ví gia sư
         DatLich1k1 completed = datLich1k1Service.hoanTatCaHoc(tutorProfile.getId(), caHoc.getId());
         assertEquals(TrangThaiDatLich.HOAN_THANH, completed.getTrangThai());
@@ -230,7 +234,9 @@ class StudentCaHocAndPaymentIntegrationTest {
                 .build();
         DatLich1k1 caHoc = datLich1k1Service.taoYeuCauDatLich(studentUser.getId(), req);
         datLich1k1Service.giaSuPhanHoiCaHoc(tutorProfile.getId(), caHoc.getId(), new XacNhanCaHocRequest(true, null));
-        datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
+        DatLich1k1 escrowedForRating = datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
+        escrowedForRating.setThoiGianKetThuc(LocalDateTime.now().minusMinutes(5));
+        datLich1k1Repository.save(escrowedForRating);
         datLich1k1Service.hoanTatCaHoc(tutorProfile.getId(), caHoc.getId());
 
         mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1/" + caHoc.getId() + "/danh-gia")

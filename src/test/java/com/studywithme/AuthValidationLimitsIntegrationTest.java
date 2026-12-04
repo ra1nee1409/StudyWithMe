@@ -3,6 +3,7 @@ package com.studywithme;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studywithme.dto.request.DangKyRequest;
 import com.studywithme.dto.request.DangNhapRequest;
+import com.studywithme.repository.NguoiDungRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class AuthValidationLimitsIntegrationTest {
 
     @Autowired
     private WebApplicationContext context;
+
+    @Autowired
+    private NguoiDungRepository nguoiDungRepository;
 
     private MockMvc mockMvc;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -177,9 +181,27 @@ class AuthValidationLimitsIntegrationTest {
                 .andExpect(jsonPath("$.thongBao", containsString("32 ký tự")));
     }
 
+    private void ensureEmailExists(String email) throws Exception {
+        if (nguoiDungRepository.existsByEmailIgnoreCase(email)) {
+            return;
+        }
+        DangKyRequest seed = DangKyRequest.builder()
+                .hoTen("Admin Seed Test")
+                .email(email)
+                .matKhau("123456")
+                .soDienThoai("0987654321")
+                .dangKyLamGiangVien(false)
+                .build();
+        mockMvc.perform(post("/api/auth/dang-ky")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(seed)))
+                .andExpect(status().isOk());
+    }
+
     @Test
     @DisplayName("9. Đăng ký thất bại khi email đã tồn tại (Chính xác chữ thường)")
     void testDangKyThatBai_EmailDaTonTaiExact() throws Exception {
+        ensureEmailExists("admin@admin.com");
         DangKyRequest req = DangKyRequest.builder()
                 .hoTen("Người Dùng Trùng Email")
                 .email("admin@admin.com")
@@ -198,6 +220,7 @@ class AuthValidationLimitsIntegrationTest {
     @Test
     @DisplayName("10. Đăng ký thất bại khi email đã tồn tại (Không phân biệt chữ hoa thường)")
     void testDangKyThatBai_EmailDaTonTaiCaseInsensitive() throws Exception {
+        ensureEmailExists("admin@admin.com");
         DangKyRequest req = DangKyRequest.builder()
                 .hoTen("Người Dùng Chữ Hoa")
                 .email("ADMIN@ADMIN.COM")
@@ -216,6 +239,7 @@ class AuthValidationLimitsIntegrationTest {
     @Test
     @DisplayName("11. API /api/auth/check-email kiểm tra tính khả dụng của email")
     void testCheckEmailEndpoint_DaTonTaiVaKhaDung() throws Exception {
+        ensureEmailExists("admin@admin.com");
         // Email đã tồn tại -> exists = true, available = false
         mockMvc.perform(get("/api/auth/check-email")
                         .param("email", "Admin@Admin.COM"))

@@ -6,7 +6,10 @@ import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.response.JwtAuthResponse;
 import com.studywithme.security.UserPrincipal;
 import com.studywithme.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -32,9 +36,34 @@ public class AuthController {
     }
 
     @PostMapping("/dang-nhap")
-    public ResponseEntity<ApiResponse<JwtAuthResponse>> dangNhap(@Valid @RequestBody DangNhapRequest request) {
+    public ResponseEntity<ApiResponse<JwtAuthResponse>> dangNhap(
+            @Valid @RequestBody DangNhapRequest request,
+            HttpServletRequest httpRequest) {
         JwtAuthResponse response = authService.dangNhap(request);
-        return ResponseEntity.ok(ApiResponse.success("Đăng nhập thành công", response));
+        ResponseCookie cookie = ResponseCookie.from("studywithme_token", response.getAccessToken())
+                .httpOnly(true)
+                .secure(httpRequest.isSecure())
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(Duration.ofDays(1))
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(ApiResponse.success("Đăng nhập thành công", response));
+    }
+
+    @PostMapping("/dang-xuat")
+    public ResponseEntity<ApiResponse<String>> dangXuat(HttpServletRequest httpRequest) {
+        ResponseCookie clearCookie = ResponseCookie.from("studywithme_token", "")
+                .httpOnly(true)
+                .secure(httpRequest.isSecure())
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(0)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, clearCookie.toString())
+                .body(ApiResponse.success("Đăng xuất thành công", null));
     }
 
     @PostMapping("/dang-ky")

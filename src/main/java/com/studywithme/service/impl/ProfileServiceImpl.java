@@ -7,6 +7,7 @@ import com.studywithme.entity.NguoiDung;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.ProfileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ public class ProfileServiceImpl implements ProfileService {
     private final NguoiDungRepository nguoiDungRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FileStorageService fileStorageService;
 
     @Override
     @Transactional(readOnly = true)
@@ -49,14 +51,20 @@ public class ProfileServiceImpl implements ProfileService {
             }
             user.setSoDienThoai(sdt);
         }
+        String avatarCu = user.getAnhDaiDien();
         if (request.getAnhDaiDien() != null && !request.getAnhDaiDien().isBlank()) {
             String avatar = request.getAnhDaiDien().trim();
-            if (!avatar.matches("^(https?://|/(?!/)).+") || avatar.contains("..")) {
+            boolean isExternal = avatar.matches("^https?://.+");
+            boolean isAllowedLocal = avatar.startsWith("/uploads/avatars/") || avatar.startsWith("/images/");
+            if ((!isExternal && !isAllowedLocal) || avatar.contains("..")) {
                 throw new IllegalArgumentException("Đường dẫn ảnh đại diện không hợp lệ.");
             }
             user.setAnhDaiDien(avatar);
         }
         user = nguoiDungRepository.save(user);
+        if (avatarCu != null && !avatarCu.equals(user.getAnhDaiDien())) {
+            fileStorageService.xoaTepCuTrongThuMuc(avatarCu, FileStorageService.FOLDER_AVATARS);
+        }
 
         // 2. Nếu là Giảng viên / Gia sư, đồng thời cập nhật Hồ sơ giảng dạy
         hoSoGiangVienRepository.findByNguoiDungId(user.getId()).ifPresent(gv -> {

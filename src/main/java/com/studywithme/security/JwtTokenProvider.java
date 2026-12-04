@@ -24,8 +24,14 @@ public class JwtTokenProvider {
     private final long jwtExpirationInMs;
 
     public JwtTokenProvider(
-            @Value("${app.jwt.secret:studywithme_super_secret_jwt_token_key_2026_graduation_thesis_studywithme}") String jwtSecret,
+            @Value("${app.jwt.secret}") String jwtSecret,
             @Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationInMs) {
+        if (jwtSecret == null || jwtSecret.isBlank() || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("app.jwt.secret phải được cấu hình với độ dài tối thiểu 32 byte.");
+        }
+        if (jwtSecret.startsWith("dev_only_fallback")) {
+            logger.warn("Đang sử dụng JWT_SECRET mặc định cho môi trường phát triển. Hãy đặt JWT_SECRET thật trong .env khi triển khai!");
+        }
         this.key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.jwtExpirationInMs = jwtExpirationInMs;
     }

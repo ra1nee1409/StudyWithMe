@@ -37,7 +37,7 @@ public class PayOsServiceImpl implements PayOsService {
 
     private static final AtomicLong ORDER_CODE_SEQ = new AtomicLong(System.currentTimeMillis() % 10_000_000_000L);
 
-    private static long nextOrderCode() {
+    public static long nextOrderCode() {
         return ORDER_CODE_SEQ.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis() % 10_000_000_000L));
     }
 
@@ -98,7 +98,8 @@ public class PayOsServiceImpl implements PayOsService {
             items.add(item);
         }
 
-        String returnUrl = (baseUrl != null ? baseUrl : "http://localhost:8080") + "/payment/payos-callback?orderCode=" + orderCode;
+        // PayOS tự động gắn ?code=&id=&cancel=&status=&orderCode= vào returnUrl nên không nối sẵn orderCode tránh bị trùng param
+        String returnUrl = (baseUrl != null ? baseUrl : "http://localhost:8080") + "/payment/payos-callback";
         String cancelUrl = (baseUrl != null ? baseUrl : "http://localhost:8080") + "/checkout?cancel=true";
 
         long totalAmount = donHang.getTongTienThanhToan() != null ? donHang.getTongTienThanhToan().longValue() : 0L;
@@ -130,6 +131,9 @@ public class PayOsServiceImpl implements PayOsService {
 
     @Override
     public WebhookData xacThucWebhook(Object webhookBody) {
+        if (payOSConfig.getChecksumKey() == null || payOSConfig.getChecksumKey().isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình payos.checksum-key, từ chối xác thực webhook PayOS.");
+        }
         log.info("Xác thực Webhook payload từ payOS...");
         return payOS.webhooks().verify(webhookBody);
     }

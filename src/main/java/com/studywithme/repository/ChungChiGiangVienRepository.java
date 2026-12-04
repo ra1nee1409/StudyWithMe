@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface ChungChiGiangVienRepository extends JpaRepository<ChungChiGiangVien, Long> {
     List<ChungChiGiangVien> findByGiangVienId(Long giangVienId);
+    boolean existsByGiangVienNguoiDungIdAndLinkAnhChungChi(Long nguoiDungId, String linkAnhChungChi);
 }

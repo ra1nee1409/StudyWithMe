@@ -132,7 +132,7 @@
         </div>
 
         <!-- Demo Mode Simulator Box for Final Thesis Defense -->
-        <div class="mt-6 pt-4 border-t border-dashed border-surface-container space-y-2">
+        <div th:if="${demoPaymentEnabled}" class="mt-6 pt-4 border-t border-dashed border-surface-container space-y-2">
           <span class="text-[11px] text-on-surface-variant block">Công cụ trợ giúp bảo vệ Đồ án tốt nghiệp:</span>
           <button type="button" onclick="simulateSuccessPayment()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer">
             <span class="material-symbols-outlined text-[18px]">smart_toy</span>

@@ -17,6 +17,8 @@ import com.studywithme.repository.ChuongHocRepository;
 import com.studywithme.repository.DanhMucRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.KhoaHocRepository;
+import com.studywithme.repository.TienDoBaiHocRepository;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.TutorKhoaHocService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,8 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
     private final BaiHocRepository baiHocRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final DanhMucRepository danhMucRepository;
+    private final TienDoBaiHocRepository tienDoBaiHocRepository;
+    private final FileStorageService fileStorageService;
 
     @Override
     @Transactional(readOnly = true)
@@ -75,7 +79,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
         String defaultThumbnail = "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80";
         String anhDaiDien = (request.getAnhDaiDienKhoaHoc() != null && !request.getAnhDaiDienKhoaHoc().isBlank())
-                ? request.getAnhDaiDienKhoaHoc().trim()
+                ? chuanHoaDuongDanAnh(request.getAnhDaiDienKhoaHoc())
                 : defaultThumbnail;
 
         KhoaHoc kh = KhoaHoc.builder()
@@ -119,12 +123,16 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         kh.setTrinhDo(request.getTrinhDo() != null ? request.getTrinhDo() : TrinhDoKhoaHoc.MOI_TRINH_DO);
         kh.setGiaGoc(request.getGiaGoc());
         kh.setGiaKhuyenMai(request.getGiaKhuyenMai());
+        String anhCu = kh.getAnhDaiDienKhoaHoc();
         if (request.getAnhDaiDienKhoaHoc() != null && !request.getAnhDaiDienKhoaHoc().isBlank()) {
-            kh.setAnhDaiDienKhoaHoc(request.getAnhDaiDienKhoaHoc().trim());
+            kh.setAnhDaiDienKhoaHoc(chuanHoaDuongDanAnh(request.getAnhDaiDienKhoaHoc()));
         }
         kh.setMoTaChiTiet(request.getMoTaChiTiet());
 
         KhoaHoc saved = khoaHocRepository.save(kh);
+        if (anhCu != null && !anhCu.equals(saved.getAnhDaiDienKhoaHoc())) {
+            fileStorageService.xoaTepCuTrongThuMuc(anhCu, FileStorageService.FOLDER_COURSES);
+        }
         khoiTaoDeCuong(saved);
         return saved;
     }
@@ -211,6 +219,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương học #" + chuongHocId));
 
         kiemTraQuyenSoHuu(chuong.getKhoaHoc(), giangVienId);
+        tienDoBaiHocRepository.deleteByBaiHocChuongHocId(chuongHocId);
         chuongHocRepository.delete(chuong);
     }
 
@@ -254,6 +263,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài học #" + baiHocId));
 
         kiemTraQuyenSoHuu(baiHoc.getChuongHoc().getKhoaHoc(), giangVienId);
+        tienDoBaiHocRepository.deleteByBaiHocId(baiHocId);
         baiHocRepository.delete(baiHoc);
     }
 
@@ -313,6 +323,16 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         slug = Pattern.compile("[\\s-]+").matcher(slug).replaceAll("-");
         slug = Pattern.compile("^-+|-+$").matcher(slug).replaceAll("");
         return slug;
+    }
+
+    private String chuanHoaDuongDanAnh(String rawUrl) {
+        String trimmed = rawUrl.trim();
+        boolean isExternal = trimmed.matches("^https?://.+");
+        boolean isAllowedLocal = trimmed.startsWith("/uploads/courses/") || trimmed.startsWith("/images/");
+        if ((!isExternal && !isAllowedLocal) || trimmed.contains("..")) {
+            throw new IllegalArgumentException("Đường dẫn ảnh bìa khóa học không hợp lệ.");
+        }
+        return trimmed;
     }
 }
 

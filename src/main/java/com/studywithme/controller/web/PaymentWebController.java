@@ -160,23 +160,29 @@ public class PaymentWebController {
     }
 
     /**
-     * Nhận kết quả callback từ payOS chuyển hướng về
+     * Nhận kết quả callback từ payOS chuyển hướng về.
+     * Lưu ý: PayOS luôn tự gắn ?code=00&id=<hex-paymentLinkId>&cancel=false&status=PAID&orderCode=<long>,
+     * nên phải nhận dạng List<String>/String để tránh lỗi HTTP 400 do param id (hex) hoặc orderCode bị trùng.
      */
     @GetMapping("/payment/payos-callback")
-    public String payosCallback(@RequestParam(name = "orderCode", required = false) Long orderCode,
+    public String payosCallback(@RequestParam(name = "orderCode", required = false) List<String> orderCodeParams,
             @RequestParam(name = "status", required = false) String status,
-            @RequestParam(name = "cancel", required = false) Boolean cancel,
+            @RequestParam(name = "cancel", required = false) String cancelParam,
             @RequestParam(name = "type", required = false) String type,
-            @RequestParam(name = "id", required = false) Long id,
+            @RequestParam(name = "bookingId", required = false) Long bookingId,
+            @RequestParam(name = "id", required = false) List<String> idParams,
             Model model,
             Principal principal,
             RedirectAttributes redirectAttributes) {
+        Long orderCode = parseFirstLong(orderCodeParams);
+        Long id = bookingId != null ? bookingId : parseFirstLong(idParams);
+        boolean cancel = "true".equalsIgnoreCase(cancelParam);
         log.info("Nhận callback từ payOS: orderCode={}, status={}, cancel={}, type={}, id={}", orderCode, status,
                 cancel, type, id);
 
         // Xử lý riêng cho ca học 1-1 ký quỹ
         if ("1k1".equalsIgnoreCase(type)) {
-            if (Boolean.TRUE.equals(cancel)) {
+            if (cancel) {
                 redirectAttributes.addFlashAttribute("errorMessage",
                         "Bạn đã hủy thao tác thanh toán ký quỹ ca học 1-1.");
                 return "redirect:/student/ca-hoc";
@@ -194,7 +200,15 @@ public class PaymentWebController {
                             "Thanh toán ký quỹ ca học 1-1 thành công! Sàn StudyWithMe đang giữ bảo đảm học phí của bạn.");
                     return "redirect:/student/ca-hoc";
                 }
-                Long lookupCode = orderCode != null ? orderCode : caHoc.getOrderCodePayos();
+                Long savedOrderCode = caHoc.getOrderCodePayos();
+                if (orderCode != null && savedOrderCode != null && !orderCode.equals(savedOrderCode)) {
+                    log.warn("Phát hiện orderCode callback ({}) không khớp với ca học #{} ({})",
+                            orderCode, caHoc.getId(), savedOrderCode);
+                    redirectAttributes.addFlashAttribute("errorMessage",
+                            "Mã giao dịch thanh toán không khớp với ca học này.");
+                    return "redirect:/student/ca-hoc";
+                }
+                Long lookupCode = savedOrderCode;
                 boolean verifiedPaid = false;
                 if (lookupCode != null) {
                     PaymentLink linkInfo = payOsService.layThongTinThanhToan(lookupCode);
@@ -209,6 +223,10 @@ public class PaymentWebController {
                     redirectAttributes.addFlashAttribute("errorMessage",
                             "Giao dịch thanh toán ký quỹ chưa được xác nhận hoàn tất từ PayOS. Vui lòng kiểm tra lại sau giây lát.");
                     return "redirect:/student/ca-hoc";
+                }
+                if (lookupCode != null && (caHoc.getMaGiaoDichPayos() == null || caHoc.getMaGiaoDichPayos().isBlank())) {
+                    caHoc.setMaGiaoDichPayos(String.valueOf(lookupCode));
+                    datLich1k1Repository.save(caHoc);
                 }
                 datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
                 redirectAttributes.addFlashAttribute("successMessage",
@@ -226,8 +244,27 @@ public class PaymentWebController {
         model.addAttribute("result", result);
         model.addAttribute("currentUser", userOpt.orElse(null));
         model.addAttribute("isLoggedIn", userOpt.isPresent());
+        model.addAttribute("demoPaymentEnabled", demoPaymentEnabled);
 
         return "checkout/result";
+    }
+
+    private Long parseFirstLong(List<String> values) {
+        if (values == null) {
+            return null;
+        }
+        for (String val : values) {
+            if (val == null || val.isBlank()) {
+                continue;
+            }
+            for (String part : val.split(",")) {
+                try {
+                    return Long.parseLong(part.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return null;
     }
 
     private String getBaseUrl(HttpServletRequest request) {

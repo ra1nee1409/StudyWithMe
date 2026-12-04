@@ -97,7 +97,7 @@ class BecomeTutorIntegrationTest {
                 "fileChungChi",
                 "cv-test.pdf",
                 "application/pdf",
-                "Mock CV content".getBytes()
+                "%PDF-1.4 Mock CV content".getBytes()
         );
 
         mockMvc.perform(multipart("/tro-thanh-giang-vien")

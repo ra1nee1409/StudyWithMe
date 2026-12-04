@@ -47,9 +47,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @SpringBootTest
 @TestPropertySource(properties = "app.payment.demo-enabled=true")
@@ -401,6 +405,120 @@ class PaymentPayOsIntegrationTest {
 
         DatLich1k1 updated = datLich1k1Repository.findById(caHoc.getId()).orElseThrow();
         assertThat(updated.getTrangThai()).isEqualTo(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Regression: Callback PayOS với id dạng hex và orderCode trùng không bị lỗi HTTP 400")
+    void testPayOsCallbackWithHexIdAndDuplicateOrderCode() throws Exception {
+        NguoiDung hocVien = nguoiDungRepository.save(NguoiDung.builder()
+                .email("cb_hex_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Học viên Callback Test")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        long orderCode = System.currentTimeMillis() + 777;
+        donHangRepository.save(DonHang.builder()
+                .maDonHang("SWM-CB-" + orderCode)
+                .nguoiDung(hocVien)
+                .tongTienThanhToan(BigDecimal.valueOf(5000))
+                .phuongThucThanhToan(PhuongThucThanhToan.PAYOS)
+                .trangThaiThanhToan(TrangThaiThanhToan.DA_THANH_TOAN)
+                .orderCodePayos(orderCode)
+                .maGiaoDichPayos("3020c9c29f0d4310a829a5a767417c68")
+                .build());
+
+        mockMvc.perform(get("/payment/payos-callback")
+                        .param("orderCode", String.valueOf(orderCode), String.valueOf(orderCode))
+                        .param("code", "00")
+                        .param("id", "3020c9c29f0d4310a829a5a767417c68")
+                        .param("cancel", "false")
+                        .param("status", "PAID")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("checkout/result"))
+                .andExpect(model().attributeExists("result"));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Regression: Callback PayOS 1-1 với bookingId và id hex của PayOS không bị lỗi HTTP 400")
+    void testPayOsCallback1k1WithBookingIdAndHexId() throws Exception {
+        NguoiDung hocVien = nguoiDungRepository.save(NguoiDung.builder()
+                .email("cb_1k1_stu_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Học viên 1-1 Callback")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        NguoiDung tutorUser = nguoiDungRepository.save(NguoiDung.builder()
+                .email("cb_1k1_tut_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Gia sư 1-1 Callback")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        HoSoGiangVien gv = hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                .nguoiDung(tutorUser)
+                .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                .build());
+
+        long orderCode = System.currentTimeMillis() + 666;
+        DatLich1k1 caHoc = datLich1k1Repository.save(DatLich1k1.builder()
+                .maDatLich("DL1K1-CB-" + orderCode)
+                .hocVien(hocVien)
+                .giangVien(gv)
+                .thoiGianBatDau(java.time.LocalDateTime.now().plusDays(2).withHour(14).withMinute(0))
+                .thoiGianKetThuc(java.time.LocalDateTime.now().plusDays(2).withHour(16).withMinute(0))
+                .hocPhiCaHoc(BigDecimal.valueOf(200000))
+                .trangThai(TrangThaiDatLich.CHO_THANH_TOAN)
+                .orderCodePayos(orderCode)
+                .build());
+
+        mockMvc.perform(get("/payment/payos-callback")
+                        .param("type", "1k1")
+                        .param("bookingId", caHoc.getId().toString())
+                        .param("code", "00")
+                        .param("id", "3020c9c29f0d4310a829a5a767417c68")
+                        .param("cancel", "false")
+                        .param("status", "PAID")
+                        .param("orderCode", String.valueOf(orderCode))
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/ca-hoc"));
+
+        DatLich1k1 updated = datLich1k1Repository.findById(caHoc.getId()).orElseThrow();
+        assertThat(updated.getTrangThai()).isEqualTo(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY);
+
+        mockMvc.perform(get("/student/lop-hoc")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("student/classes"))
+                .andExpect(model().attributeExists("danhSachCaHoc1k1"));
+
+        mockMvc.perform(get("/student/dashboard")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("student/dashboard"))
+                .andExpect(model().attributeExists("danhSachCaHoc1k1"));
+
+        mockMvc.perform(get("/api/hoc-vien/dat-lich-1k1")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true))
+                .andExpect(jsonPath("$.duLieu[0].trangThai").value("DA_THANH_TOAN_KY_QUY"));
+
+        mockMvc.perform(get("/api/hoc-vien/khoa-hoc")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true));
+
+        mockMvc.perform(get("/api/hoc-vien/don-hang")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true));
     }
 }
 

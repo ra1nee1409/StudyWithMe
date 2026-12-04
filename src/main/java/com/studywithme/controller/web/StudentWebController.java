@@ -4,19 +4,25 @@ import com.studywithme.dto.response.PhongHocDto;
 import com.studywithme.dto.tutor.DatLich1k1Dto;
 import com.studywithme.dto.user.CapNhatHoSoRequest;
 import com.studywithme.dto.user.DoiMatKhauRequest;
+import com.studywithme.entity.ChiTietDonHang;
 import com.studywithme.entity.DangKyLopHoc;
 import com.studywithme.entity.DanhSachYeuThich;
 import com.studywithme.entity.DonHang;
 import com.studywithme.entity.GhiDanhKhoaHoc;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
+import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.DanhSachYeuThichRepository;
 import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.DonHangRepository;
 import com.studywithme.repository.GhiDanhKhoaHocRepository;
+import com.studywithme.repository.KhoaHocRepository;
+import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
+import com.studywithme.service.PaymentService;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.ProfileService;
 import com.studywithme.service.StudentLearningService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +39,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
@@ -53,8 +60,12 @@ public class StudentWebController {
     private final DanhSachYeuThichRepository danhSachYeuThichRepository;
     private final StudentLearningService studentLearningService;
     private final ProfileService profileService;
+    private final FileStorageService fileStorageService;
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
+    private final KhoaHocRepository khoaHocRepository;
+    private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final PaymentService paymentService;
 
     // Tái sử dụng currentUser đã nạp ở loadStudentCommonData để tránh truy vấn findByEmail lần 2 trên cùng request
     private Optional<NguoiDung> resolveCurrentUser(Model model, Principal principal) {
@@ -106,17 +117,38 @@ public class StudentWebController {
         model.addAttribute("currentUser", currentUser);
     }
 
+    private void syncPendingPayOsOrdersIfAny(Optional<NguoiDung> userOpt, Model model) {
+        userOpt.ifPresent(u -> {
+            if (paymentService.dongBoDonHangChoThanhToan(u.getId()) > 0) {
+                model.addAttribute("soKhoaHocDangHoc", ghiDanhKhoaHocRepository.countByNguoiDungId(u.getId()));
+                model.addAttribute("soLopDangHoc", dangKyLopHocRepository.countByHocVienId(u.getId()));
+            }
+        });
+    }
+
+    private void syncPendingPayOs1k1IfAny(Optional<NguoiDung> userOpt, Model model) {
+        userOpt.ifPresent(u -> {
+            if (paymentService.dongBoCaHoc1k1ChoThanhToanHocVien(u.getId()) > 0) {
+                model.addAttribute("soCaHoc1k1", datLich1k1Repository.countByHocVienId(u.getId()));
+            }
+        });
+    }
+
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOsOrdersIfAny(userOpt, model);
+        syncPendingPayOs1k1IfAny(userOpt, model);
         model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
         model.addAttribute("danhSachGhiDanh", userOpt.map(u -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(u.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/dashboard";
     }
 
     @GetMapping({"/khoa-hoc", "/courses"})
     public String courses(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOsOrdersIfAny(userOpt, model);
         model.addAttribute("danhSachGhiDanh", userOpt.map(u -> ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(u.getId())).orElseGet(ArrayList::new));
         return "student/courses";
     }
@@ -124,13 +156,16 @@ public class StudentWebController {
     @GetMapping({"/lop-hoc", "/classes"})
     public String classes(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOs1k1IfAny(userOpt, model);
         model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/classes";
     }
 
     @GetMapping({"/lich-hoc", "/schedule"})
     public String schedule(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOs1k1IfAny(userOpt, model);
         model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
         model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/schedule";
@@ -145,6 +180,7 @@ public class StudentWebController {
         if (userOpt.isEmpty()) {
             return "redirect:/login";
         }
+        syncPendingPayOs1k1IfAny(userOpt, model);
         List<DatLich1k1Dto> danhSachCaHoc = datLich1k1Service.layDanhSachCaHocCuaHocVien(userOpt.get().getId());
 
         long choXacNhan = 0, choThanhToan = 0, daKyQuy = 0, hoanThanh = 0;
@@ -168,14 +204,32 @@ public class StudentWebController {
     @GetMapping({"/gia-su", "/tutors"})
     public String tutors(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOs1k1IfAny(userOpt, model);
         model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/tutors";
     }
 
     @GetMapping({"/don-hang", "/orders"})
     public String orders(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
-        model.addAttribute("danhSachDonHang", userOpt.map(u -> donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(u.getId())).orElseGet(ArrayList::new));
+        syncPendingPayOsOrdersIfAny(userOpt, model);
+        syncPendingPayOs1k1IfAny(userOpt, model);
+        List<DonHang> danhSachDonHang = userOpt
+                .map(u -> donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(u.getId()))
+                .orElseGet(ArrayList::new);
+        for (DonHang dh : danhSachDonHang) {
+            if (dh.getDanhSachChiTiet() == null) continue;
+            for (ChiTietDonHang ct : dh.getDanhSachChiTiet()) {
+                if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
+                    khoaHocRepository.findById(ct.getSanPhamId()).ifPresent(kh -> ct.setTenSanPham(kh.getTieuDe()));
+                } else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) {
+                    lopHocTrucTuyenRepository.findById(ct.getSanPhamId()).ifPresent(lh -> ct.setTenSanPham(lh.getTieuDeLop()));
+                }
+            }
+        }
+        model.addAttribute("danhSachDonHang", danhSachDonHang);
+        model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));
         return "student/orders";
     }
 
@@ -192,7 +246,11 @@ public class StudentWebController {
     }
 
     @PostMapping({"/ho-so/cap-nhat", "/profile/cap-nhat"})
-    public String capNhatHoSo(@Valid CapNhatHoSoRequest request, BindingResult bindingResult, Principal principal, RedirectAttributes redirectAttributes) {
+    public String capNhatHoSo(@Valid CapNhatHoSoRequest request,
+                              BindingResult bindingResult,
+                              @RequestParam(value = "avatarFile", required = false) MultipartFile avatarFile,
+                              Principal principal,
+                              RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         if (bindingResult.hasErrors()) {
             String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
@@ -200,6 +258,9 @@ public class StudentWebController {
             return "redirect:/student/profile";
         }
         try {
+            if (avatarFile != null && !avatarFile.isEmpty()) {
+                request.setAnhDaiDien(fileStorageService.luuAnh(avatarFile, FileStorageService.FOLDER_AVATARS));
+            }
             profileService.capNhatThongTin(principal.getName(), request);
             redirectAttributes.addFlashAttribute("message", "Cập nhật thông tin học viên thành công!");
         } catch (Exception e) {

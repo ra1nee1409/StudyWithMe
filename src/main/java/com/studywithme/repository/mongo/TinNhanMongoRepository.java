@@ -18,4 +18,6 @@ public interface TinNhanMongoRepository extends MongoRepository<TinNhanMongo, St
     long countByCuocTroChuyenIdAndNguoiNhanIdAndDaDocFalse(String cuocTroChuyenId, Long nguoiNhanId);
 
     List<TinNhanMongo> findByCuocTroChuyenIdAndNguoiNhanIdAndDaDocFalse(String cuocTroChuyenId, Long nguoiNhanId);
+
+    void deleteByCuocTroChuyenId(String cuocTroChuyenId);
 }

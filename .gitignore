@@ -4,6 +4,7 @@ HELP.md
 !KE_HOACH_TRIEN_KHAI_TRANG.md
 !KIEN_TRUC_WORKFLOW_VA_CSDL.md
 !HUONG_DAN_TICH_HOP_PAYOS.md
+!BAO_CAO_KIEM_THU_WEB_ANDROID.md
 *.dll
 
 # Configuration & Sensitive files (secrets live in .env; .env.example & secret-free application.properties are tracked)
@@ -76,4 +77,5 @@ uploads/
 # Test case spreadsheets (Private)
 TEST_CASES_STUDYWITHME.*
 *.xlsx
+!BAO_CAO_TEST_STUDYWITHME_WEB_ANDROID.xlsx
 *.csv

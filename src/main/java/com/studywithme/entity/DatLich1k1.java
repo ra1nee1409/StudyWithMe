@@ -13,7 +13,9 @@ import java.time.LocalDateTime;
 @Table(name = "dat_lich_1k1", indexes = {
         @Index(name = "idx_dat_lich_gv_thoigian", columnList = "giang_vien_id, thoiGian_bat_dau, thoiGian_ket_thuc"),
         @Index(name = "idx_dat_lich_hoc_vien", columnList = "hoc_vien_id"),
-        @Index(name = "idx_dat_lich_trang_thai", columnList = "trang_thai")
+        @Index(name = "idx_dat_lich_trang_thai", columnList = "trang_thai"),
+        @Index(name = "idx_dat_lich_order_code_payos", columnList = "order_code_payos"),
+        @Index(name = "idx_dat_lich_lich_day", columnList = "lich_day_id")
 })
 @Getter
 @Setter

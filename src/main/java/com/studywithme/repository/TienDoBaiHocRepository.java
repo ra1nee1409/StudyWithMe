@@ -18,4 +18,8 @@ public interface TienDoBaiHocRepository extends JpaRepository<TienDoBaiHoc, Long
     List<TienDoBaiHoc> findByNguoiDungIdAndBaiHocChuongHocKhoaHocId(Long nguoiDungId, Long khoaHocId);
 
     long countByNguoiDungIdAndBaiHocChuongHocKhoaHocIdAndDaHoanThanhTrue(Long nguoiDungId, Long khoaHocId);
+
+    void deleteByBaiHocId(Long baiHocId);
+
+    void deleteByBaiHocChuongHocId(Long chuongHocId);
 }

@@ -22,6 +22,7 @@ import com.studywithme.service.AdminThongKeService;
 import com.studywithme.service.BannerService;
 import com.studywithme.service.CauHinhHeThongService;
 import com.studywithme.service.DanhMucService;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.GiangVienKycService;
 import com.studywithme.service.ProfileService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
@@ -63,6 +65,7 @@ public class AdminWebController {
     private final AdminTaiChinhService adminTaiChinhService;
     private final AdminNguoiDungService adminNguoiDungService;
     private final ProfileService profileService;
+    private final FileStorageService fileStorageService;
     private final YeuCauRutTienRepository yeuCauRutTienRepository;
     private final CauHinhHeThongService cauHinhHeThongService;
 
@@ -380,9 +383,15 @@ public class AdminWebController {
     }
 
     @PostMapping({"/profile/cap-nhat", "/ho-so/cap-nhat"})
-    public String capNhatHoSoAdmin(CapNhatHoSoRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String capNhatHoSoAdmin(CapNhatHoSoRequest request,
+                                   @RequestParam(value = "avatarFile", required = false) MultipartFile avatarFile,
+                                   Principal principal,
+                                   RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         try {
+            if (avatarFile != null && !avatarFile.isEmpty()) {
+                request.setAnhDaiDien(fileStorageService.luuAnh(avatarFile, FileStorageService.FOLDER_AVATARS));
+            }
             profileService.capNhatThongTin(principal.getName(), request);
             redirectAttributes.addFlashAttribute("message", "Cập nhật thông tin quản trị viên thành công!");
         } catch (Exception e) {

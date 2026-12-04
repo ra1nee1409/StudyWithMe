@@ -164,10 +164,11 @@
       </button>
     </div>
     <script th:inline="javascript">
-      function handleStudentLogout() {
+      async function handleStudentLogout() {
         localStorage.removeItem('studywithme_token');
         localStorage.removeItem('studywithme_user');
         document.cookie = "studywithme_token=; path=/; max-age=0";
+        try { await fetch('/api/auth/dang-xuat', { method: 'POST' }); } catch (_) {}
         window.location.href = '/login';
       }
     </script>

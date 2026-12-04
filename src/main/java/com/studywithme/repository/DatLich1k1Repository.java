@@ -77,4 +77,10 @@ public interface DatLich1k1Repository extends JpaRepository<DatLich1k1, Long> {
 
     @EntityGraph(attributePaths = {"hocVien", "giangVien", "giangVien.nguoiDung", "monHoc"})
     List<DatLich1k1> findTop5ByOrderByNgayTaoDesc();
+
+    List<DatLich1k1> findTop5ByHocVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+            Long hocVienId, TrangThaiDatLich trangThai);
+
+    List<DatLich1k1> findTop5ByGiangVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+            Long giangVienId, TrangThaiDatLich trangThai);
 }

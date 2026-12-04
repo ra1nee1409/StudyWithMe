@@ -105,11 +105,12 @@ public class ChatMongoServiceImpl implements ChatMongoService {
         cuocTroChuyenMongoRepository.save(cuocTroChuyen);
 
         TinNhanDto resultDto = mapToTinNhanDto(savedMessage, nguoiGuiId);
+        TinNhanDto broadcastDto = mapToTinNhanDto(savedMessage, null);
         TinNhanDto recipientDto = mapToTinNhanDto(savedMessage, request.getNguoiNhanId());
 
         // 4. Phát tán tin nhắn thời gian thực qua WebSocket STOMP (0s delay)
         try {
-            messagingTemplate.convertAndSend("/topic/conversations/" + cuocTroChuyen.getId(), resultDto);
+            messagingTemplate.convertAndSend("/topic/conversations/" + cuocTroChuyen.getId(), broadcastDto);
             messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/messages", recipientDto);
             messagingTemplate.convertAndSend("/topic/users/" + request.getNguoiNhanId() + "/conversations",
                     layDanhSachCuocTroChuyen(request.getNguoiNhanId()));

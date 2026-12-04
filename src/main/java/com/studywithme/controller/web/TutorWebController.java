@@ -20,12 +20,15 @@ import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.repository.ChungChiGiangVienRepository;
 import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.DanhMucRepository;
+import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.LichSuViTienRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.LichDayGiaSuService;
+import com.studywithme.service.PaymentService;
 import com.studywithme.service.ProfileService;
 import com.studywithme.service.TutorKhoaHocService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,6 +40,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
@@ -60,10 +65,13 @@ public class TutorWebController {
     private final LichSuViTienRepository lichSuViTienRepository;
     private final ChungChiGiangVienRepository chungChiGiangVienRepository;
     private final ProfileService profileService;
+    private final FileStorageService fileStorageService;
     private final TutorKhoaHocService tutorKhoaHocService;
     private final DanhMucRepository danhMucRepository;
     private final LichDayGiaSuService lichDayGiaSuService;
     private final DatLich1k1Service datLich1k1Service;
+    private final DatLich1k1Repository datLich1k1Repository;
+    private final PaymentService paymentService;
 
     private static final Locale LOCALE_VN = Locale.of("vi", "VN");
 
@@ -98,8 +106,10 @@ public class TutorWebController {
                         ? currentUser.getHoTen() : currentUser.getEmail();
                 hoSo = hoSoGiangVienRepository.findByNguoiDungId(currentUser.getId()).orElse(null);
                 if (hoSo != null) {
-                    tongLopHoc = lopHocTrucTuyenRepository.countByGiangVienId(hoSo.getId());
-                    tongHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(hoSo.getId());
+                    tongLopHoc = lopHocTrucTuyenRepository.countByGiangVienId(hoSo.getId())
+                            + datLich1k1Repository.countByGiangVienId(hoSo.getId());
+                    tongHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(hoSo.getId())
+                            + datLich1k1Repository.countByGiangVienId(hoSo.getId());
                     if (hoSo.getSoDuVi() != null) {
                         soDuVi = hoSo.getSoDuVi();
                     }
@@ -118,8 +128,10 @@ public class TutorWebController {
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
         Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        hoSoOpt.ifPresent(hs -> paymentService.dongBoCaHoc1k1ChoThanhToanGiaSu(hs.getId()));
         model.addAttribute("danhSachLop", hoSoOpt.map(hs -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId())).orElseGet(ArrayList::new));
         model.addAttribute("danhSachHocVien", hoSoOpt.map(hs -> dangKyLopHocRepository.findByLopHocGiangVienId(hs.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", hoSoOpt.map(hs -> datLich1k1Service.layDanhSachCaHocCuaGiaSu(hs.getId(), null)).orElseGet(ArrayList::new));
         return "tutor/dashboard";
     }
 
@@ -184,6 +196,7 @@ public class TutorWebController {
     @GetMapping({"/ca-hoc", "/sessions"})
     public String caHoc(Model model, Principal principal) {
         Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        hoSoOpt.ifPresent(hs -> paymentService.dongBoCaHoc1k1ChoThanhToanGiaSu(hs.getId()));
         List<DatLich1k1Dto> danhSachCaHoc = hoSoOpt
                 .map(hs -> datLich1k1Service.layDanhSachCaHocCuaGiaSu(hs.getId(), null))
                 .orElseGet(ArrayList::new);
@@ -205,7 +218,9 @@ public class TutorWebController {
     @GetMapping({"/hoc-vien", "/students"})
     public String students(Model model, Principal principal) {
         Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
+        hoSoOpt.ifPresent(hs -> paymentService.dongBoCaHoc1k1ChoThanhToanGiaSu(hs.getId()));
         model.addAttribute("danhSachHocVien", hoSoOpt.map(hs -> dangKyLopHocRepository.findByLopHocGiangVienId(hs.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachCaHoc1k1", hoSoOpt.map(hs -> datLich1k1Service.layDanhSachCaHocCuaGiaSu(hs.getId(), null)).orElseGet(ArrayList::new));
         return "tutor/students";
     }
 
@@ -237,9 +252,15 @@ public class TutorWebController {
     }
 
     @PostMapping({"/ho-so/cap-nhat", "/profile/cap-nhat"})
-    public String capNhatHoSo(CapNhatHoSoRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String capNhatHoSo(CapNhatHoSoRequest request,
+                              @RequestParam(value = "avatarFile", required = false) MultipartFile avatarFile,
+                              Principal principal,
+                              RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         try {
+            if (avatarFile != null && !avatarFile.isEmpty()) {
+                request.setAnhDaiDien(fileStorageService.luuAnh(avatarFile, FileStorageService.FOLDER_AVATARS));
+            }
             profileService.capNhatThongTin(principal.getName(), request);
             redirectAttributes.addFlashAttribute("message", "Cập nhật hồ sơ giảng viên thành công!");
         } catch (Exception e) {

@@ -26,6 +26,7 @@ import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.ThongBaoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,18 +43,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DatLich1k1ServiceImpl implements DatLich1k1Service {
-
-    private static final AtomicLong ORDER_CODE_SEQ = new AtomicLong(System.currentTimeMillis() % 10_000_000_000L);
-
-    private static long nextOrderCode() {
-        return ORDER_CODE_SEQ.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis() % 10_000_000_000L));
-    }
 
     private final DatLich1k1Repository datLich1k1Repository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
@@ -64,6 +58,9 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     private final LichSuViTienRepository lichSuViTienRepository;
     private final PayOS payOS;
     private final ThongBaoService thongBaoService;
+
+    @Value("${app.payment.demo-enabled:false}")
+    private boolean demoPaymentEnabled;
 
     @Override
     @Transactional
@@ -85,6 +82,11 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         if (!request.getThoiGianBatDau().isBefore(request.getThoiGianKetThuc())) {
             throw new IllegalArgumentException("Thời gian bắt đầu phải sớm hơn thời gian kết thúc!");
+        }
+
+        long durationMinutes = Duration.between(request.getThoiGianBatDau(), request.getThoiGianKetThuc()).toMinutes();
+        if (durationMinutes < 30) {
+            throw new IllegalArgumentException("Thời lượng mỗi ca học 1-1 phải từ 30 phút trở lên!");
         }
 
         if (request.getThoiGianBatDau().isBefore(LocalDateTime.now())) {
@@ -124,19 +126,31 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             if (lichDay.getTrangThai() != TrangThaiLichDay.CON_TRONG) {
                 throw new IllegalArgumentException("Khung giờ lịch dạy này hiện không còn trống!");
             }
+            if (!request.getThoiGianBatDau().toLocalDate().equals(request.getThoiGianKetThuc().toLocalDate())) {
+                throw new IllegalArgumentException("Ca học 1-1 phải bắt đầu và kết thúc trong cùng một ngày!");
+            }
+            if (lichDay.getThuTrongTuan() != null) {
+                int thuDatLich = (request.getThoiGianBatDau().getDayOfWeek().getValue() % 7) + 1;
+                if (thuDatLich != lichDay.getThuTrongTuan().getGiaTriThu()) {
+                    throw new IllegalArgumentException("Ngày đặt lịch không khớp với thứ của khung giờ lịch dạy!");
+                }
+            }
+            if (lichDay.getGioBatDau() != null && request.getThoiGianBatDau().toLocalTime().isBefore(lichDay.getGioBatDau())
+                    || lichDay.getGioKetThuc() != null && request.getThoiGianKetThuc().toLocalTime().isAfter(lichDay.getGioKetThuc())) {
+                throw new IllegalArgumentException("Khung giờ đặt lịch nằm ngoài giờ rảnh của gia sư!");
+            }
         }
 
         BigDecimal hocPhi;
         if (lichDay != null && lichDay.getHocPhiMoiGio() != null && lichDay.getHocPhiMoiGio().compareTo(BigDecimal.ZERO) > 0) {
-            long minutes = Duration.between(request.getThoiGianBatDau(), request.getThoiGianKetThuc()).toMinutes();
             hocPhi = lichDay.getHocPhiMoiGio()
-                    .multiply(BigDecimal.valueOf(minutes))
+                    .multiply(BigDecimal.valueOf(durationMinutes))
                     .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
         } else {
             hocPhi = request.getHocPhiCaHoc() != null ? request.getHocPhiCaHoc() : BigDecimal.ZERO;
         }
-        if (hocPhi.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Học phí ca học không thể âm!");
+        if (hocPhi.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Học phí ca học phải lớn hơn 0!");
         }
 
         BigDecimal tyLeSan = cauHinhHeThongService.layTyLeHoaHongSan();
@@ -324,7 +338,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             throw new IllegalArgumentException("Học phí ca học phải lớn hơn 0 để tạo liên kết thanh toán PayOS!");
         }
 
-        long orderCode = nextOrderCode();
+        long orderCode = PayOsServiceImpl.nextOrderCode();
         caHoc.setOrderCodePayos(orderCode);
         datLich1k1Repository.save(caHoc);
 
@@ -334,7 +348,8 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             description = description.substring(0, 25);
         }
 
-        String returnUrl = baseUrl + "/payment/payos-callback?type=1k1&id=" + caHoc.getId();
+        // Dùng bookingId thay vì id vì PayOS tự nối &id=<paymentLinkId dạng chuỗi hex> vào returnUrl
+        String returnUrl = baseUrl + "/payment/payos-callback?type=1k1&bookingId=" + caHoc.getId();
         String cancelUrl = baseUrl + "/student/ca-hoc?cancel=true";
 
         List<PaymentLinkItem> items = List.of(
@@ -355,13 +370,17 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         try {
             CreatePaymentLinkResponse response = payOS.paymentRequests().create(paymentLinkRequest);
-            return response != null ? response.getCheckoutUrl()
-                    : (baseUrl + "/payment/payos-callback?type=1k1&id=" + caHoc.getId());
+            if (response != null && response.getCheckoutUrl() != null && !response.getCheckoutUrl().isBlank()) {
+                return response.getCheckoutUrl();
+            }
+            throw new IllegalStateException("Không nhận được checkoutUrl từ PayOS.");
         } catch (Exception e) {
-            log.warn("PayOS createPaymentLink không kết nối được gateway thật, chuyển chế độ fallback: {}",
-                    e.getMessage());
-            return baseUrl + "/payment/payos-callback?type=1k1&id=" + caHoc.getId() + "&orderCode=" + orderCode
-                    + "&status=PAID";
+            if (demoPaymentEnabled) {
+                log.warn("PayOS createPaymentLink lỗi ở chế độ demo, chuyển callback nội bộ: {}", e.getMessage());
+                return baseUrl + "/payment/payos-callback?type=1k1&bookingId=" + caHoc.getId() + "&orderCode=" + orderCode;
+            }
+            log.error("PayOS createPaymentLink thất bại cho ca học #{}: {}", caHoc.getId(), e.getMessage());
+            throw new IllegalStateException("Không thể khởi tạo liên kết thanh toán PayOS. Vui lòng thử lại sau.", e);
         }
     }
 
@@ -406,7 +425,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getHocVien().getId().equals(hocVienId)) {
-            throw new IllegalArgumentException("Bạn không có quyền đánh giá ca học này!");
+            throw new AccessDeniedException("Bạn không có quyền đánh giá ca học này!");
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.HOAN_THANH) {
@@ -432,6 +451,10 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         if (caHoc.getTrangThai() != TrangThaiDatLich.DA_THANH_TOAN_KY_QUY
                 && caHoc.getTrangThai() != TrangThaiDatLich.DANG_DIEN_RA) {
             throw new IllegalArgumentException("Chỉ có thể hoàn tất ca học đã được thanh toán ký quỹ!");
+        }
+
+        if (caHoc.getThoiGianKetThuc() != null && LocalDateTime.now().isBefore(caHoc.getThoiGianKetThuc())) {
+            throw new IllegalStateException("Chưa thể xác nhận hoàn tất và giải ngân trước khi buổi học kết thúc!");
         }
 
         caHoc.setTrangThai(TrangThaiDatLich.HOAN_THANH);

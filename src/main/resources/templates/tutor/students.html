@@ -22,14 +22,14 @@
         </div>
         <div class="flex items-center gap-2">
           <span class="px-3 py-1.5 rounded-xl bg-accent-coral-subtle text-tertiary-container font-bold text-xs"
-                th:text="'Tổng cộng: ' + ${#lists.size(danhSachHocVien)} + ' học viên'">
+                th:text="'Tổng cộng: ' + ${#lists.size(danhSachHocVien) + #lists.size(danhSachCaHoc1k1)} + ' lượt đăng ký'">
             Tổng cộng: 0 học viên
           </span>
         </div>
       </section>
 
       <!-- Students Table / Empty State -->
-      <div th:if="${#lists.isEmpty(danhSachHocVien)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
+      <div th:if="${#lists.isEmpty(danhSachHocVien) and #lists.isEmpty(danhSachCaHoc1k1)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
         <span class="material-symbols-outlined text-4xl text-outline mb-2">group_off</span>
         <h3 class="text-base font-bold text-on-surface">Chưa có học viên nào trong lớp</h3>
         <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">Khi học sinh ghi danh hoặc thanh toán lớp học của bạn, danh sách chuyên cần sẽ được cập nhật tại đây.</p>
@@ -37,6 +37,45 @@
           <span class="material-symbols-outlined text-[18px]">school</span>
           <span>Kiểm Tra Lớp Học</span>
         </a>
+      </div>
+
+      <!-- 1-1 Students Table -->
+      <div th:if="${!#lists.isEmpty(danhSachCaHoc1k1)}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 overflow-hidden">
+        <div class="p-4 border-b border-surface-container/40 flex items-center justify-between">
+          <span class="text-xs font-bold text-on-surface" th:text="'Học viên đặt lịch kèm 1-1 (' + ${#lists.size(danhSachCaHoc1k1)} + ' ca)'">Học viên 1-1</span>
+          <a th:href="@{/tutor/ca-hoc}" class="text-xs font-bold text-tertiary-container hover:underline">Quản lý ca học 1-1</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-container-low/80 text-on-surface-variant uppercase text-[11px] font-bold border-b border-surface-container/40">
+              <tr>
+                <th class="py-3.5 px-6">Học Viên</th>
+                <th class="py-3.5 px-6">Mã Ca &amp; Nội Dung</th>
+                <th class="py-3.5 px-6">Trạng Thái</th>
+                <th class="py-3.5 px-6">Thời Gian Học</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-container/30">
+              <tr th:each="ca : ${danhSachCaHoc1k1}" class="hover:bg-surface-container-low/40 transition-colors">
+                <td class="py-3.5 px-6">
+                  <span class="font-bold text-on-surface block" th:text="${ca.tenHocVien ?: 'Học viên'}">Học viên</span>
+                  <span class="text-[11px] text-on-surface-variant" th:text="${ca.emailHocVien ?: ''}">email</span>
+                </td>
+                <td class="py-3.5 px-6">
+                  <span class="font-mono font-bold text-primary block" th:text="${ca.maDatLich}">DL1K1</span>
+                  <span class="text-[11px] text-on-surface-variant" th:text="${ca.ghiChuHocVien ?: (ca.tenMonHoc ?: 'Kèm 1-1')}">Nội dung</span>
+                </td>
+                <td class="py-3.5 px-6">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px]"
+                        th:classappend="${ca.trangThai?.name() == 'DA_THANH_TOAN_KY_QUY' or ca.trangThai?.name() == 'HOAN_THANH'} ? 'bg-status-success/10 text-status-success' : 'bg-status-warning/10 text-status-warning'"
+                        th:text="${ca.trangThaiMoTa ?: ''}">Đã ký quỹ</span>
+                </td>
+                <td class="py-3.5 px-6 text-on-surface-variant"
+                    th:text="${#temporals.format(ca.thoiGianBatDau, 'dd/MM/yyyy HH:mm') + ' - ' + #temporals.format(ca.thoiGianKetThuc, 'HH:mm')}">30/11/2026</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div th:unless="${#lists.isEmpty(danhSachHocVien)}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 overflow-hidden">

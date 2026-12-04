@@ -1,10 +1,13 @@
 package com.studywithme.service.impl;
 
+import com.studywithme.chat.mongo.CuocTroChuyenMongo;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.shared.TrangThaiNguoiDung;
 import com.studywithme.entity.enums.shared.VaiTroName;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.repository.mongo.CuocTroChuyenMongoRepository;
+import com.studywithme.repository.mongo.TinNhanMongoRepository;
 import com.studywithme.service.AdminNguoiDungService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +24,8 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
 
     private final NguoiDungRepository nguoiDungRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final CuocTroChuyenMongoRepository cuocTroChuyenMongoRepository;
+    private final TinNhanMongoRepository tinNhanMongoRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -103,11 +108,26 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
                 jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'KHOA_HOC' AND muc_tieu_id = ?", cId);
                 jdbcTemplate.update("DELETE FROM khoa_hoc WHERE id = ?", cId);
             }
+            jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE loai_yeu_thich = 'GIA_SU' AND muc_tieu_id = ?", gvId);
+            jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'GIA_SU' AND muc_tieu_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM ho_so_giang_vien WHERE id = ?", gvId);
         }
 
         // 3. Xóa vĩnh viễn trong bảng nguoi_dung
         jdbcTemplate.update("DELETE FROM nguoi_dung WHERE id = ?", id);
+
+        // 4. Dọn dữ liệu chat MongoDB liên quan (không làm rollback giao dịch SQL nếu MongoDB đang tắt)
+        try {
+            List<CuocTroChuyenMongo> convs = cuocTroChuyenMongoRepository.findAllByUserId(id);
+            for (CuocTroChuyenMongo conv : convs) {
+                tinNhanMongoRepository.deleteByCuocTroChuyenId(conv.getId());
+            }
+            if (!convs.isEmpty()) {
+                cuocTroChuyenMongoRepository.deleteAll(convs);
+            }
+        } catch (Exception ex) {
+            log.warn("Không thể dọn dữ liệu chat MongoDB cho người dùng ID #{}: {}", id, ex.getMessage());
+        }
         log.info("Đã xóa vĩnh viễn tài khoản ID #{} ({}) khỏi cơ sở dữ liệu thành công.", id, user.getEmail());
     }
 }

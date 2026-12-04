@@ -27,7 +27,7 @@
       </section>
 
       <!-- Danh sách lớp học dạng Cards / Empty State -->
-      <div th:if="${#lists.isEmpty(danhSachDangKy)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
+      <div th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
         <span class="material-symbols-outlined text-4xl text-outline mb-2">school</span>
         <h3 class="text-base font-bold text-on-surface">Bạn chưa tham gia lớp học trực tuyến nào</h3>
         <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">Khám phá các khóa học trực tuyến 1-kèm-1 và lớp nhóm với các gia sư hàng đầu ngay hôm nay.</p>
@@ -36,6 +36,48 @@
           <span>Tìm Lớp Học Ngay</span>
         </a>
       </div>
+
+      <!-- Ca học kèm 1-1 đã đặt -->
+      <section th:if="${!#lists.isEmpty(danhSachCaHoc1k1)}" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-on-surface">Ca Học Kèm 1-1 Với Gia Sư</h2>
+          <a th:href="@{/student/ca-hoc}" class="text-xs font-bold text-primary hover:underline flex items-center gap-1">
+            <span>Quản lý chi tiết</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div th:each="ca : ${danhSachCaHoc1k1}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 p-6 flex flex-col justify-between gap-4 hover:shadow-md transition-all">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                      th:classappend="${ca.trangThai?.name() == 'DA_THANH_TOAN_KY_QUY' or ca.trangThai?.name() == 'DANG_DIEN_RA'} ? 'bg-status-success/10 text-status-success' : (${ca.trangThai?.name() == 'CHO_THANH_TOAN'} ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700')"
+                      th:text="${ca.trangThaiMoTa ?: (ca.trangThai != null ? ca.trangThai.name() : '')}">Đã ký quỹ</span>
+                <span class="text-xs font-mono font-bold text-primary" th:text="${ca.maDatLich}">DL1K1</span>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-on-surface" th:text="${ca.tenMonHoc != null ? ca.tenMonHoc : 'Buổi học kèm 1-1'}">Buổi học kèm 1-1</h3>
+                <p class="text-xs text-on-surface-variant mt-1" th:text="'Gia sư: ' + ${ca.tenGiangVien ?: 'Gia sư StudyWithMe'}">Gia sư</p>
+                <p class="text-xs text-primary font-bold mt-1"
+                   th:text="${#temporals.format(ca.thoiGianBatDau, 'dd/MM/yyyy (HH:mm') + ' - ' + #temporals.format(ca.thoiGianKetThuc, 'HH:mm)')}">30/11/2026</p>
+                <p th:if="${ca.ghiChuHocVien != null and !ca.ghiChuHocVien.isBlank()}" class="text-[11px] text-on-surface-variant mt-1 italic" th:text="${ca.ghiChuHocVien}"></p>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-surface-container/40 flex items-center gap-3">
+              <a th:if="${ca.linkPhongHoc != null and !ca.linkPhongHoc.isBlank()}" th:href="${ca.linkPhongHoc}" target="_blank"
+                 class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-emerald-700 shadow-sm transition-all">
+                <span class="material-symbols-outlined text-[18px]">videocam</span>
+                <span>Vào Google Meet</span>
+              </a>
+              <a th:href="@{/student/ca-hoc}"
+                 class="flex-1 py-2.5 rounded-xl bg-primary text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-primary-container shadow-sm transition-all">
+                <span class="material-symbols-outlined text-[18px]">event_available</span>
+                <span>Xem Ca Học 1-1</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div th:unless="${#lists.isEmpty(danhSachDangKy)}" class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div th:each="dk : ${danhSachDangKy}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 p-6 flex flex-col justify-between gap-5 hover:shadow-md transition-all">

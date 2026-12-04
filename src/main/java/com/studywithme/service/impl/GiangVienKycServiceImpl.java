@@ -17,47 +17,37 @@ import com.studywithme.repository.ChungChiGiangVienRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.repository.VaiTroRepository;
+import com.studywithme.service.FileStorageService;
 import com.studywithme.service.GiangVienKycService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class GiangVienKycServiceImpl implements GiangVienKycService {
 
-    private static final long MAX_CV_BYTES = 10L * 1024 * 1024;
-    private static final Set<String> ALLOWED_CV_EXTENSIONS = Set.of(".pdf", ".jpg", ".jpeg", ".png", ".webp");
-    private static final Set<String> ALLOWED_CV_MIME_TYPES = Set.of(
-            "application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"
-    );
-
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final ChungChiGiangVienRepository chungChiGiangVienRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final VaiTroRepository vaiTroRepository;
+    private final FileStorageService fileStorageService;
 
     public GiangVienKycServiceImpl(HoSoGiangVienRepository hoSoGiangVienRepository,
                                   ChungChiGiangVienRepository chungChiGiangVienRepository,
                                   NguoiDungRepository nguoiDungRepository,
-                                  VaiTroRepository vaiTroRepository) {
+                                  VaiTroRepository vaiTroRepository,
+                                  FileStorageService fileStorageService) {
         this.hoSoGiangVienRepository = hoSoGiangVienRepository;
         this.chungChiGiangVienRepository = chungChiGiangVienRepository;
         this.nguoiDungRepository = nguoiDungRepository;
         this.vaiTroRepository = vaiTroRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     @Override
@@ -231,41 +221,10 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
                     .build();
         }
 
-        // Xử lý tệp bằng cấp / CV upload an toàn (whitelist đuôi tệp + MIME + dung lượng <= 10MB)
+        // Xử lý tệp bằng cấp / CV upload an toàn vào uploads/cv
         String finalFileUrl = null;
         if (fileChungChi != null && !fileChungChi.isEmpty()) {
-            if (fileChungChi.getSize() > MAX_CV_BYTES) {
-                throw new IllegalArgumentException("Tệp bằng cấp / CV vượt quá dung lượng tối đa 10MB.");
-            }
-            String originalFileName = org.springframework.util.StringUtils.cleanPath(
-                    fileChungChi.getOriginalFilename() != null ? fileChungChi.getOriginalFilename() : "");
-            int dotIdx = originalFileName.lastIndexOf(".");
-            String ext = (dotIdx >= 0) ? originalFileName.substring(dotIdx).toLowerCase(Locale.ROOT) : "";
-            if (!ALLOWED_CV_EXTENSIONS.contains(ext)) {
-                throw new IllegalArgumentException("Chỉ chấp nhận tệp bằng cấp định dạng PDF, JPG, JPEG, PNG hoặc WEBP.");
-            }
-            String contentType = fileChungChi.getContentType();
-            if (contentType != null && !contentType.isBlank()
-                    && !ALLOWED_CV_MIME_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("Định dạng nội dung tệp tải lên không hợp lệ.");
-            }
-            try {
-                Path uploadDir = Paths.get("uploads", "cv").toAbsolutePath().normalize();
-                if (!Files.exists(uploadDir)) {
-                    Files.createDirectories(uploadDir);
-                }
-                String uniqueFileName = UUID.randomUUID() + ext;
-                Path targetLocation = uploadDir.resolve(uniqueFileName).normalize();
-                if (!targetLocation.startsWith(uploadDir)) {
-                    throw new IllegalArgumentException("Đường dẫn tệp không hợp lệ.");
-                }
-                try (InputStream inputStream = fileChungChi.getInputStream()) {
-                    Files.copy(inputStream, targetLocation, StandardCopyOption.REPLACE_EXISTING);
-                }
-                finalFileUrl = "/uploads/cv/" + uniqueFileName;
-            } catch (IOException e) {
-                throw new RuntimeException("Không thể lưu tệp bằng cấp / CV: " + e.getMessage());
-            }
+            finalFileUrl = fileStorageService.luuTepChungChi(fileChungChi);
         } else if (request.getLinkAnhChungChi() != null && !request.getLinkAnhChungChi().isBlank()) {
             finalFileUrl = sanitizeHttpUrl(request.getLinkAnhChungChi(), "Link ảnh chứng chỉ");
         }

@@ -52,24 +52,17 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
 	useJUnitPlatform()
-	classpath = files(classpath.files.collect { File f ->
-		file(f.absolutePath.replace('\u0111atn', 'datn'))
-	})
-	workingDir = file(workingDir.absolutePath.replace('\u0111atn', 'datn'))
 	jvmArgs = [
 		"-Dfile.encoding=UTF-8",
-		"-Djava.library.path=" + file('.').absolutePath.replace('\u0111atn', 'datn')
+		"-Djava.library.path=" + file('.').absolutePath
 	]
+	systemProperty 'app.upload.dir', layout.buildDirectory.dir('test-uploads').get().asFile.absolutePath
 }
 
 tasks.named('bootRun') {
-	classpath = files(classpath.files.collect { File f ->
-		file(f.absolutePath.replace('\u0111atn', 'datn'))
-	})
-	workingDir = file(workingDir.absolutePath.replace('\u0111atn', 'datn'))
 	jvmArgs = [
 		"-Dfile.encoding=UTF-8",
-		"-Djava.library.path=" + file('.').absolutePath.replace('\u0111atn', 'datn'),
+		"-Djava.library.path=" + file('.').absolutePath,
 		"-Xms256m",
 		"-Xmx512m",
 		"-XX:TieredStopAtLevel=1"

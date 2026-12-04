@@ -48,6 +48,7 @@ public class ChungChiGiangVien {
     @Column(name = "ngay_cap")
     private LocalDate ngayCap;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "link_anh_chung_chi", nullable = false, length = 500)
     private String linkAnhChungChi;
 

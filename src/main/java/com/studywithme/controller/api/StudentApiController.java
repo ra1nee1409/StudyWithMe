@@ -8,10 +8,14 @@ import com.studywithme.entity.DonHang;
 import com.studywithme.entity.GhiDanhKhoaHoc;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.repository.DonHangRepository;
 import com.studywithme.repository.GhiDanhKhoaHocRepository;
+import com.studywithme.repository.KhoaHocRepository;
+import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.security.UserPrincipal;
+import com.studywithme.service.PaymentService;
 import com.studywithme.service.StudentLearningService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -39,15 +43,24 @@ public class StudentApiController {
     private final NguoiDungRepository nguoiDungRepository;
     private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     private final DonHangRepository donHangRepository;
+    private final KhoaHocRepository khoaHocRepository;
+    private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final PaymentService paymentService;
 
     public StudentApiController(StudentLearningService studentLearningService,
                                 NguoiDungRepository nguoiDungRepository,
                                 GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository,
-                                DonHangRepository donHangRepository) {
+                                DonHangRepository donHangRepository,
+                                KhoaHocRepository khoaHocRepository,
+                                LopHocTrucTuyenRepository lopHocTrucTuyenRepository,
+                                PaymentService paymentService) {
         this.studentLearningService = studentLearningService;
         this.nguoiDungRepository = nguoiDungRepository;
         this.ghiDanhKhoaHocRepository = ghiDanhKhoaHocRepository;
         this.donHangRepository = donHangRepository;
+        this.khoaHocRepository = khoaHocRepository;
+        this.lopHocTrucTuyenRepository = lopHocTrucTuyenRepository;
+        this.paymentService = paymentService;
     }
 
     private Long resolveUserId(UserPrincipal userPrincipal, Principal principal) {
@@ -70,6 +83,7 @@ public class StudentApiController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             Principal principal) {
         Long userId = resolveUserId(userPrincipal, principal);
+        paymentService.dongBoDonHangChoThanhToan(userId);
         List<GhiDanhKhoaHoc> list = ghiDanhKhoaHocRepository.findByNguoiDungIdOrderByNgayGhiDanhDesc(userId);
         List<Map<String, Object>> data = list.stream().map(gd -> {
             KhoaHoc kh = gd.getKhoaHoc();
@@ -111,6 +125,7 @@ public class StudentApiController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             Principal principal) {
         Long userId = resolveUserId(userPrincipal, principal);
+        paymentService.dongBoDonHangChoThanhToan(userId);
         List<DonHang> orders = donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(userId);
         List<Map<String, Object>> data = orders.stream().map(dh -> {
             Map<String, Object> item = new HashMap<>();
@@ -123,11 +138,17 @@ public class StudentApiController {
             item.put("ngayThanhToan", dh.getNgayThanhToan());
             item.put("orderCodePayos", dh.getOrderCodePayos());
             item.put("chiTiet", dh.getDanhSachChiTiet().stream().map(ct -> {
+                String tenSp = ct.getTenSanPham();
+                if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
+                    tenSp = khoaHocRepository.findById(ct.getSanPhamId()).map(KhoaHoc::getTieuDe).orElse(tenSp);
+                } else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) {
+                    tenSp = lopHocTrucTuyenRepository.findById(ct.getSanPhamId()).map(lh -> lh.getTieuDeLop()).orElse(tenSp);
+                }
                 Map<String, Object> ctMap = new HashMap<>();
                 ctMap.put("id", ct.getId());
                 ctMap.put("loaiSanPham", ct.getLoaiSanPham());
                 ctMap.put("sanPhamId", ct.getSanPhamId());
-                ctMap.put("tenSanPham", ct.getTenSanPham());
+                ctMap.put("tenSanPham", tenSp);
                 ctMap.put("donGia", ct.getDonGia());
                 return ctMap;
             }).toList());

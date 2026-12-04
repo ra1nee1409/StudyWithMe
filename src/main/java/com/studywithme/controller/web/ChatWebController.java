@@ -1,7 +1,9 @@
 package com.studywithme.controller.web;
 
 import com.studywithme.dto.chat.CuocTroChuyenDto;
+import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.ChatMongoService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class ChatWebController {
 
     private final ChatMongoService chatMongoService;
     private final NguoiDungRepository nguoiDungRepository;
+    private final HoSoGiangVienRepository hoSoGiangVienRepository;
 
     @GetMapping("/chat")
     @PreAuthorize("isAuthenticated()")
@@ -82,11 +85,17 @@ public class ChatWebController {
             targetUserId = conversations.get(0).getDoiPhuongId();
         }
 
+        Long currentTutorProfileId = hoSoGiangVienRepository.findByNguoiDungId(currentUser.getId())
+                .map(HoSoGiangVien::getId)
+                .orElse(null);
+
         model.addAttribute("title", "Trung Tâm Tin Nhắn Trực Tuyến - StudyWithMe");
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("currentUserId", currentUser.getId());
         model.addAttribute("currentUserName", currentUser.getHoTen());
         model.addAttribute("currentUserAvatar", currentUser.getAnhDaiDien());
+        model.addAttribute("currentTutorProfileId", currentTutorProfileId);
+        model.addAttribute("isTutor", currentTutorProfileId != null);
         model.addAttribute("conversations", conversations);
         model.addAttribute("activeConvId", activeConvId);
         model.addAttribute("activeTargetUserId", targetUserId);

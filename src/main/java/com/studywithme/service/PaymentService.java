@@ -29,4 +29,21 @@ public interface PaymentService {
      * Lấy thông tin đơn hàng theo mã đơn
      */
     DonHang layDonHangTheoMa(String maDonHang);
+
+    /**
+     * Đối soát tối đa 5 đơn PayOS đang chờ thanh toán của học viên (dự phòng khi chạy localhost không nhận được webhook
+     * hoặc người dùng đóng tab QR trước khi chuyển hướng về callback).
+     * @return Số lượng đơn hàng vừa được kích hoạt thành công
+     */
+    int dongBoDonHangChoThanhToan(Long nguoiDungId);
+
+    /**
+     * Đối soát tối đa 5 ca học 1-1 PayOS đang chờ thanh toán ký quỹ của học viên.
+     */
+    int dongBoCaHoc1k1ChoThanhToanHocVien(Long hocVienId);
+
+    /**
+     * Đối soát tối đa 5 ca học 1-1 PayOS đang chờ thanh toán ký quỹ của gia sư.
+     */
+    int dongBoCaHoc1k1ChoThanhToanGiaSu(Long giangVienId);
 }

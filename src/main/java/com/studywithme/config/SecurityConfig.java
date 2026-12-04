@@ -66,7 +66,7 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/uploads/cv/**").hasAnyAuthority("ROLE_QUAN_TRI", "ROLE_GIANG_VIEN")
+                .requestMatchers("/uploads/cv/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/payment/payos_transfer_handler").permitAll()
                 .requestMatchers(HttpMethod.GET, "/payment/payos-callback").permitAll()
                 .requestMatchers(
@@ -92,16 +92,16 @@ public class SecurityConfig {
                     "/css/**",
                     "/js/**",
                     "/images/**",
-                    "/uploads/**",
+                    "/uploads/banners/**",
+                    "/uploads/avatars/**",
+                    "/uploads/courses/**",
                     "/favicon.ico",
                     "/api/public/**",
                     "/api/auth/**",
-                    "/ws-chat/**",
-                    "/error",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html",
-                    "/v3/api-docs/**"
+                    "/error"
                 ).permitAll()
+                .requestMatchers("/ws-chat/**").authenticated()
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").hasAuthority("ROLE_QUAN_TRI")
                 .requestMatchers("/admin", "/admin/**", "/api/admin/**").hasAuthority("ROLE_QUAN_TRI")
                 .requestMatchers("/tutor", "/tutor/**", "/api/giang-vien/**", "/api/tutor/**").hasAuthority("ROLE_GIANG_VIEN")
                 .requestMatchers("/student", "/student/**", "/api/hoc-vien/**", "/api/student/**").authenticated()

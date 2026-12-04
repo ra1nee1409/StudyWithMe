@@ -104,8 +104,10 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
                 ghiChuAdmin != null && !ghiChuAdmin.isBlank() ? ghiChuAdmin : "Đã hoàn tất chuyển khoản thành công.");
         yc = yeuCauRutTienRepository.save(yc);
 
-        // Ghi nhận sổ cái ví tiền (Ledger - số âm cho giao dịch rút tiền ra)
-        HoSoGiangVien gv = yc.getGiangVien();
+        // Ghi nhận sổ cái ví tiền (khóa dòng hồ sơ gia sư để đảm bảo số dư nhất quán)
+        HoSoGiangVien gv = yc.getGiangVien() != null
+                ? hoSoGiangVienRepository.findByIdForUpdate(yc.getGiangVien().getId()).orElse(yc.getGiangVien())
+                : null;
         if (gv != null && yc.getSoTienRut() != null) {
             BigDecimal soDuHienTai = gv.getSoDuVi() != null ? gv.getSoDuVi() : BigDecimal.ZERO;
             LichSuViTien lichSu = LichSuViTien.builder()

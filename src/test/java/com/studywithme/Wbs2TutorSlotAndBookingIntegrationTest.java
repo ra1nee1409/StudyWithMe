@@ -55,6 +55,9 @@ class Wbs2TutorSlotAndBookingIntegrationTest {
     private LichSuViTienRepository lichSuViTienRepository;
 
     @Autowired
+    private com.studywithme.repository.DatLich1k1Repository datLich1k1Repository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     private NguoiDung tutorUser;
@@ -261,7 +264,12 @@ class Wbs2TutorSlotAndBookingIntegrationTest {
         DatLich1k1 withMeet = datLich1k1Service.capNhatLinkMeet(tutorProfile.getId(), caHoc.getId(), meetReq);
         assertEquals("https://meet.google.com/swm-tutor-test", withMeet.getLinkPhongHoc());
 
-        // 6. Buổi học kết thúc -> Gia sư bấm hoàn tất ca học -> Tiền ký quỹ được giải phóng vào ví gia sư
+        // 6. Chặn giải ngân trước khi buổi học kết thúc, sau đó giả lập buổi học kết thúc -> Giải ngân thành công
+        assertThrows(IllegalStateException.class,
+                () -> datLich1k1Service.hoanTatCaHoc(tutorProfile.getId(), caHoc.getId()));
+        withMeet.setThoiGianKetThuc(LocalDateTime.now().minusMinutes(5));
+        datLich1k1Repository.save(withMeet);
+
         BigDecimal viTruoc = tutorProfile.getSoDuVi();
         DatLich1k1 completed = datLich1k1Service.hoanTatCaHoc(tutorProfile.getId(), caHoc.getId());
         assertEquals(TrangThaiDatLich.HOAN_THANH, completed.getTrangThai());

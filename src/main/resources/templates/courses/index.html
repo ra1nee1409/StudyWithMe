@@ -167,6 +167,12 @@
                   <span class="group-hover:text-primary transition-colors text-on-surface">Khóa học Miễn phí</span>
                 </label>
                 <label class="flex items-center gap-3 cursor-pointer group text-sm">
+                  <input type="radio" name="khoangGia" value="duoi-200k" onchange="submitFilter()" 
+                         th:checked="${khoangGia == 'duoi-200k'}"
+                         class="w-4 h-4 text-primary focus:ring-primary border-outline/40">
+                  <span class="group-hover:text-primary transition-colors text-on-surface">Dưới 200.000đ</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer group text-sm">
                   <input type="radio" name="khoangGia" value="duoi-500k" onchange="submitFilter()" 
                          th:checked="${khoangGia == 'duoi-500k'}"
                          class="w-4 h-4 text-primary focus:ring-primary border-outline/40">

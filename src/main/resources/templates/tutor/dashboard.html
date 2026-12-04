@@ -137,7 +137,7 @@
         </div>
       </section>
 
-      <section th:if="${#lists.isEmpty(danhSachLop)}" class="bg-surface-card border border-dashed border-surface-container p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <section th:if="${#lists.isEmpty(danhSachLop) and #lists.isEmpty(danhSachCaHoc1k1)}" class="bg-surface-card border border-dashed border-surface-container p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-4 text-center sm:text-left">
           <div class="w-12 h-12 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[26px]">school</span>

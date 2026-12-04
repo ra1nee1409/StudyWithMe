@@ -27,7 +27,7 @@
       </section>
 
       <!-- Tutors Grid / Empty State -->
-      <div th:if="${#lists.isEmpty(danhSachDangKy)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
+      <div th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="p-12 text-center bg-surface-card rounded-2xl border border-dashed border-surface-container/60 shadow-sm">
         <span class="material-symbols-outlined text-4xl text-outline mb-2">person_off</span>
         <h3 class="text-base font-bold text-on-surface">Bạn chưa có gia sư đồng hành</h3>
         <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">Khi bạn đăng ký lớp học, thông tin thầy cô trực tiếp phụ trách chuyên môn sẽ hiển thị tại đây để bạn tiện trao đổi và theo dõi tiến độ.</p>
@@ -35,6 +35,34 @@
           <span class="material-symbols-outlined text-[18px]">search</span>
           <span>Tìm Gia Sư Phù Hợp</span>
         </a>
+      </div>
+
+      <div th:if="${!#lists.isEmpty(danhSachCaHoc1k1)}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div th:each="ca : ${danhSachCaHoc1k1}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 p-5 flex flex-col justify-between gap-4 hover:shadow-md transition-all">
+          <div class="flex items-start gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-primary text-white font-bold flex items-center justify-center text-xl shrink-0 shadow-sm uppercase"
+                 th:text="${ca.tenGiangVien != null && !ca.tenGiangVien.trim().isEmpty() ? #strings.substring(ca.tenGiangVien.trim(), 0, 1) : 'G'}">G</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1 text-xs text-status-success font-semibold mb-0.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-status-success"></span>
+                <span>Gia sư kèm 1-1</span>
+              </div>
+              <h2 class="text-base font-bold text-on-surface truncate" th:text="${ca.tenGiangVien ?: 'Gia sư StudyWithMe'}">Tên gia sư</h2>
+              <p class="text-xs text-on-surface-variant line-clamp-1" th:text="${ca.tieuDeChuyenMonGiangVien ?: 'Gia sư kèm 1-1'}">Chuyên môn</p>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-surface-container-low text-xs space-y-1">
+            <span class="text-on-surface-variant block">Mã ca: <b class="text-on-surface" th:text="${ca.maDatLich}">DL1K1</b></span>
+            <span class="text-on-surface-variant block">Lịch học: <b class="text-on-surface" th:text="${#temporals.format(ca.thoiGianBatDau, 'dd/MM/yyyy HH:mm') + ' - ' + #temporals.format(ca.thoiGianKetThuc, 'HH:mm')}">30/11/2026</b></span>
+            <span class="text-on-surface-variant block">Trạng thái: <b class="text-primary" th:text="${ca.trangThaiMoTa ?: ''}">Đã ký quỹ</b></span>
+          </div>
+          <div class="pt-3 border-t border-surface-container/40 flex items-center gap-2">
+            <a th:href="@{/student/ca-hoc}" class="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-primary-container transition-all">
+              <span class="material-symbols-outlined text-[16px]">event_available</span>
+              <span>Xem Ca Học 1-1</span>
+            </a>
+          </div>
+        </div>
       </div>
 
       <div th:unless="${#lists.isEmpty(danhSachDangKy)}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

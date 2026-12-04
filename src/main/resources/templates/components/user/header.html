@@ -438,6 +438,7 @@
               localStorage.removeItem('studywithme_token');
               localStorage.removeItem('studywithme_user');
               document.cookie = "studywithme_token=; path=/; max-age=0";
+              fetch('/api/auth/dang-xuat', { method: 'POST' }).catch(() => {});
               setGuestUI();
             } else {
               const user = JSON.parse(userStr);
@@ -677,10 +678,11 @@
         }
       }
 
-      function handleUserLogout() {
+      async function handleUserLogout() {
         localStorage.removeItem('studywithme_token');
         localStorage.removeItem('studywithme_user');
         document.cookie = "studywithme_token=; path=/; max-age=0";
+        try { await fetch('/api/auth/dang-xuat', { method: 'POST' }); } catch (_) {}
         window.location.href = '/';
       }
     </script>

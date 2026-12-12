@@ -4,11 +4,14 @@ import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.cart.PaymentResultDto;
 import com.studywithme.entity.DatLich1k1;
 import com.studywithme.entity.KhoaHoc;
+import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.giaovien.TrangThaiLopHoc;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.KhoaHocRepository;
+import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.PayOsService;
@@ -37,6 +40,7 @@ public class PaymentWebController {
     private final PaymentService paymentService;
     private final PayOsService payOsService;
     private final KhoaHocRepository khoaHocRepository;
+    private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
@@ -67,29 +71,26 @@ public class PaymentWebController {
     @GetMapping("/checkout")
     public String checkout(@RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String courseIds,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) String classIds,
             @RequestParam(required = false) Boolean cancel,
             Model model,
             Principal principal) {
         Optional<NguoiDung> userOpt = getUserFromPrincipal(principal);
 
         List<KhoaHoc> items = new ArrayList<>();
-        Set<Long> idsToFetch = new HashSet<>();
-
-        if (courseId != null) {
-            idsToFetch.add(courseId);
-        }
-        if (courseIds != null && !courseIds.isBlank()) {
-            for (String part : courseIds.split(",")) {
-                try {
-                    idsToFetch.add(Long.parseLong(part.trim()));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-
+        Set<Long> idsToFetch = parseIdParams(courseId, courseIds);
         if (!idsToFetch.isEmpty()) {
             items = khoaHocRepository.findAllById(idsToFetch).stream()
                     .filter(kh -> kh.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN)
+                    .toList();
+        }
+
+        List<LopHocTrucTuyen> classItems = new ArrayList<>();
+        Set<Long> classIdsToFetch = parseIdParams(classId, classIds);
+        if (!classIdsToFetch.isEmpty()) {
+            classItems = lopHocTrucTuyenRepository.findAllById(classIdsToFetch).stream()
+                    .filter(lh -> lh.getTrangThai() == TrangThaiLopHoc.DANG_MO_DANG_KY)
                     .toList();
         }
 
@@ -101,13 +102,19 @@ public class PaymentWebController {
                             : (kh.getGiaGoc() != null ? kh.getGiaGoc() : java.math.BigDecimal.ZERO);
             tongTien = tongTien.add(gia);
         }
+        for (LopHocTrucTuyen lh : classItems) {
+            java.math.BigDecimal gia = lh.getHocPhiMoiHocVien() != null ? lh.getHocPhiMoiHocVien() : java.math.BigDecimal.ZERO;
+            tongTien = tongTien.add(gia);
+        }
 
         model.addAttribute("currentUser", userOpt.orElse(null));
         model.addAttribute("isLoggedIn", userOpt.isPresent());
         model.addAttribute("items", items);
+        model.addAttribute("classItems", classItems);
         model.addAttribute("tongTien", tongTien);
         model.addAttribute("buyNowCourse", items.isEmpty() ? null : items.get(0));
         model.addAttribute("selectedCourseId", courseId);
+        model.addAttribute("selectedClassId", classId);
 
         if (Boolean.TRUE.equals(cancel)) {
             model.addAttribute("cancelledMessage",
@@ -117,25 +124,53 @@ public class PaymentWebController {
         return "checkout/index";
     }
 
+    private Set<Long> parseIdParams(Long singleId, String csvIds) {
+        Set<Long> ids = new HashSet<>();
+        if (singleId != null) {
+            ids.add(singleId);
+        }
+        if (csvIds != null && !csvIds.isBlank()) {
+            for (String part : csvIds.split(",")) {
+                try {
+                    ids.add(Long.parseLong(part.trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return ids;
+    }
+
     /**
      * Xử lý gửi thanh toán chuyển tiếp sang cổng VietQR payOS
      */
     @PostMapping("/checkout/payos")
     public String processPayOsCheckout(@RequestParam(name = "courseIds", required = false) List<Long> courseIds,
+            @RequestParam(name = "classIds", required = false) List<Long> classIds,
             @RequestParam(name = "ghiChu", required = false) String ghiChu,
             Principal principal,
             HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
-        if (courseIds == null || courseIds.isEmpty()) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn ít nhất 1 khóa học để thanh toán.");
+        boolean hasCourses = courseIds != null && !courseIds.isEmpty();
+        boolean hasClasses = classIds != null && !classIds.isEmpty();
+        if (!hasCourses && !hasClasses) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn ít nhất 1 khóa học hoặc lớp học trực tuyến để thanh toán.");
             return "redirect:/cart";
         }
 
         Optional<NguoiDung> userOpt = getUserFromPrincipal(principal);
         if (userOpt.isEmpty()) {
-            String target = courseIds.size() == 1
-                    ? "/checkout?courseId=" + courseIds.get(0)
-                    : "/checkout?courseIds=" + courseIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+            List<String> queryParts = new ArrayList<>();
+            if (hasCourses) {
+                queryParts.add(courseIds.size() == 1
+                        ? "courseId=" + courseIds.get(0)
+                        : "courseIds=" + courseIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+            }
+            if (hasClasses) {
+                queryParts.add(classIds.size() == 1
+                        ? "classId=" + classIds.get(0)
+                        : "classIds=" + classIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+            }
+            String target = "/checkout?" + String.join("&", queryParts);
             return "redirect:/login?redirect=" + URLEncoder.encode(target, StandardCharsets.UTF_8);
         }
 
@@ -143,7 +178,8 @@ public class PaymentWebController {
         String baseUrl = getBaseUrl(request);
 
         CheckoutRequest checkoutReq = new CheckoutRequest();
-        checkoutReq.setCourseIds(courseIds);
+        checkoutReq.setCourseIds(hasCourses ? courseIds : Collections.emptyList());
+        checkoutReq.setClassIds(hasClasses ? classIds : Collections.emptyList());
         checkoutReq.setPaymentMethod("PAYOS");
         checkoutReq.setGhiChu(ghiChu);
 
@@ -155,6 +191,9 @@ public class PaymentWebController {
             log.error("Lỗi khi tạo đơn hàng payOS", e);
             redirectAttributes.addFlashAttribute("errorMessage",
                     "Đã xảy ra lỗi khi tạo liên kết thanh toán payOS: " + e.getMessage());
+            if (!hasCourses && hasClasses && classIds.size() == 1) {
+                return "redirect:/checkout?classId=" + classIds.get(0);
+            }
             return "redirect:/checkout";
         }
     }

@@ -156,6 +156,7 @@ public class StudentWebController {
     @GetMapping({"/lop-hoc", "/classes"})
     public String classes(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
+        syncPendingPayOsOrdersIfAny(userOpt, model);
         syncPendingPayOs1k1IfAny(userOpt, model);
         model.addAttribute("danhSachDangKy", userOpt.map(u -> dangKyLopHocRepository.findByHocVienId(u.getId())).orElseGet(ArrayList::new));
         model.addAttribute("danhSachCaHoc1k1", userOpt.map(u -> datLich1k1Service.layDanhSachCaHocCuaHocVien(u.getId())).orElseGet(ArrayList::new));

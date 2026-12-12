@@ -8,15 +8,18 @@ import com.studywithme.entity.GhiDanhKhoaHoc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LichSuViTien;
+import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.giaovien.TrangThaiLopHoc;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.entity.enums.shared.PhuongThucThanhToan;
 import com.studywithme.entity.enums.shared.TrangThaiNguoiDung;
 import com.studywithme.entity.enums.shared.TrangThaiThanhToan;
 import com.studywithme.repository.ChiTietDonHangRepository;
+import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.DanhMucRepository;
 import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.DonHangRepository;
@@ -24,6 +27,7 @@ import com.studywithme.repository.GhiDanhKhoaHocRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.LichSuViTienRepository;
+import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
 import com.studywithme.service.PayOsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +78,12 @@ class PaymentPayOsIntegrationTest {
 
     @Autowired
     private KhoaHocRepository khoaHocRepository;
+
+    @Autowired
+    private LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+
+    @Autowired
+    private DangKyLopHocRepository dangKyLopHocRepository;
 
     @Autowired
     private DonHangRepository donHangRepository;
@@ -519,6 +529,131 @@ class PaymentPayOsIntegrationTest {
                         .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.thanhCong").value(true));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Thanh toán lớp học trực tuyến (classIds) qua PayOS: hỗ trợ Web & Android và kích hoạt ghi danh")
+    void testCheckoutOnlineClassWithClassIdsAndActivation() throws Exception {
+        NguoiDung hocVien = nguoiDungRepository.save(NguoiDung.builder()
+                .email("cls_stu_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Học viên Lớp Trực Tuyến")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        NguoiDung tutorUser = nguoiDungRepository.save(NguoiDung.builder()
+                .email("cls_tut_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Gia sư Lớp Trực Tuyến")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        HoSoGiangVien gv = hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                .nguoiDung(tutorUser)
+                .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                .build());
+
+        DanhMuc dm = danhMucRepository.save(DanhMuc.builder()
+                .tenDanhMuc("Toán Test " + UUID.randomUUID().toString().substring(0, 6))
+                .duongDanSlug("toan-test-" + UUID.randomUUID().toString().substring(0, 6))
+                .build());
+
+        LopHocTrucTuyen lop = lopHocTrucTuyenRepository.save(LopHocTrucTuyen.builder()
+                .giangVien(gv)
+                .danhMuc(dm)
+                .tieuDeLop("Lớp Toán 12 Live Test")
+                .moTaLop("Ôn thi chuyên sâu")
+                .siSoToiDa(10)
+                .hocPhiMoiHocVien(BigDecimal.ZERO)
+                .lichHocTrongTuan("Thứ 3 & Thứ 6 (19:30 - 21:00)")
+                .trangThai(TrangThaiLopHoc.DANG_MO_DANG_KY)
+                .build());
+
+        mockMvc.perform(get("/checkout")
+                        .param("classId", lop.getId().toString())
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("checkout/index"))
+                .andExpect(model().attributeExists("classItems"));
+
+        String payload = "{\"courseIds\":[],\"classIds\":[" + lop.getId() + "],\"paymentMethod\":\"PAYOS\"}";
+        mockMvc.perform(post("/api/payment/tao-don-hang")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true))
+                .andExpect(jsonPath("$.duLieu.paymentUrl").exists());
+
+        assertThat(dangKyLopHocRepository.existsByHocVienIdAndLopHocId(hocVien.getId(), lop.getId())).isTrue();
+
+        mockMvc.perform(get("/api/hoc-vien/lop-hoc")
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true))
+                .andExpect(jsonPath("$.duLieu[0].lopHocId").value(lop.getId()));
+
+        String emptyPayload = "{\"courseIds\":[],\"classIds\":[],\"paymentMethod\":\"PAYOS\"}";
+        mockMvc.perform(post("/api/payment/tao-don-hang")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(emptyPayload)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Kiểm tra /api/payment/kiem-tra/{orderCode} hỗ trợ ca học 1-1 (không báo ORDER_NOT_FOUND)")
+    void testCheckOrderStatusSupportsBooking1k1() throws Exception {
+        NguoiDung hocVien = nguoiDungRepository.save(NguoiDung.builder()
+                .email("chk_1k1_stu_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Học viên Check 1-1")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        NguoiDung tutorUser = nguoiDungRepository.save(NguoiDung.builder()
+                .email("chk_1k1_tut_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn")
+                .matKhau(passwordEncoder.encode("123456"))
+                .hoTen("Gia sư Check 1-1")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        HoSoGiangVien gv = hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                .nguoiDung(tutorUser)
+                .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                .build());
+
+        long orderCode = System.currentTimeMillis() + 888;
+        DatLich1k1 caHoc = datLich1k1Repository.save(DatLich1k1.builder()
+                .maDatLich("DL1K1-CHK-" + orderCode)
+                .hocVien(hocVien)
+                .giangVien(gv)
+                .thoiGianBatDau(java.time.LocalDateTime.now().plusDays(2).withHour(19).withMinute(0))
+                .thoiGianKetThuc(java.time.LocalDateTime.now().plusDays(2).withHour(20).withMinute(30))
+                .hocPhiCaHoc(BigDecimal.valueOf(30000))
+                .trangThai(TrangThaiDatLich.CHO_XAC_NHAN)
+                .orderCodePayos(orderCode)
+                .build());
+
+        // When pending (not yet PAID on PayOS), returns PENDING (not ORDER_NOT_FOUND)
+        mockMvc.perform(get("/api/payment/kiem-tra/" + orderCode)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.duLieu.maLoi").value("PENDING"));
+
+        // Once activated to DA_THANH_TOAN_KY_QUY, returns 200 OK thanhCong=true
+        caHoc.setTrangThai(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY);
+        datLich1k1Repository.save(caHoc);
+
+        mockMvc.perform(get("/api/payment/kiem-tra/" + orderCode)
+                        .with(user(hocVien.getEmail()).roles("HOC_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thanhCong").value(true))
+                .andExpect(jsonPath("$.duLieu.maDonHang").value(caHoc.getMaDatLich()));
     }
 }
 

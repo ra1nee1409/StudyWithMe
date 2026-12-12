@@ -191,6 +191,23 @@
                   </div>
                 </div>
 
+                <!-- Online Live Classes (LopHocTrucTuyen) -->
+                <div th:each="lop : ${classItems}" class="p-3 rounded-2xl bg-surface-container-low border border-primary/20 flex items-center gap-3">
+                  <input type="hidden" name="classIds" th:value="${lop.id}">
+                  <div class="w-14 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
+                    <span class="material-symbols-outlined text-[24px]">cast_for_education</span>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 mb-0.5">Lớp học trực tuyến</span>
+                    <h3 class="font-bold text-xs text-on-surface truncate" th:text="${lop.tieuDeLop}">Lớp học trực tuyến</h3>
+                    <span th:if="${lop.lichHocTrongTuan != null}" class="text-[11px] text-on-surface-variant truncate block" th:text="${lop.lichHocTrongTuan}">Thứ 2 &amp; Thứ 5</span>
+                    <span class="text-[11px] text-primary font-bold block"
+                          th:text="${#numbers.formatDecimal(lop.hocPhiMoiHocVien, 0, 'POINT', 0, 'COMMA')} + ' đ'">
+                      1.500.000 đ
+                    </span>
+                  </div>
+                </div>
+
                 <!-- Client-side Fallback Container (if items passed via localStorage) -->
                 <div id="clientItemsFallback" class="space-y-3"></div>
               </div>
@@ -249,7 +266,7 @@
   <script>
     // Client-side fallback check
     document.addEventListener('DOMContentLoaded', () => {
-      const serverInputs = document.querySelectorAll('input[name="courseIds"]');
+      const serverInputs = document.querySelectorAll('input[name="courseIds"], input[name="classIds"]');
       if (serverInputs.length === 0) {
         // Fallback: Read from localStorage cart
         try {

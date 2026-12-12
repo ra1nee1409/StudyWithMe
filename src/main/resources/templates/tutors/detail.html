@@ -216,10 +216,10 @@
                                 <div>
                                     <div class="text-[10px] text-slate-400 uppercase font-medium">Học phí / giờ</div>
                                     <div class="text-sm font-extrabold text-brand-700" 
-                                         th:text="${slot.hocPhiMoiGio != null ? #numbers.formatDecimal(slot.hocPhiMoiGio, 0, 'COMMA', 0, 'POINT') + ' đ' : 'Thỏa thuận'}">150.000 đ</div>
+                                         th:text="${slot.hocPhiMoiGio != null ? #numbers.formatDecimal(slot.hocPhiMoiGio, 0, 'COMMA', 0, 'POINT') + ' đ' : 'Thỏa thuận'}">30.000 đ</div>
                                 </div>
                                 <button type="button" 
-                                        th:attr="data-slot-id=${slot.id}, data-tutor-id=${tutor.id}, data-tutor-name=${tutor.nguoiDung.hoTen}, data-day=${slot.thuTrongTuanMoTa}, data-time=${slot.gioBatDau + ' - ' + slot.gioKetThuc}, data-start=${slot.gioBatDau}, data-end=${slot.gioKetThuc}, data-fee=${slot.hocPhiMoiGio != null ? slot.hocPhiMoiGio : 150000}"
+                                        th:attr="data-slot-id=${slot.id}, data-tutor-id=${tutor.id}, data-tutor-name=${tutor.nguoiDung.hoTen}, data-day=${slot.thuTrongTuanMoTa}, data-time=${slot.gioBatDau + ' - ' + slot.gioKetThuc}, data-start=${slot.gioBatDau}, data-end=${slot.gioKetThuc}, data-fee=${slot.hocPhiMoiGio != null ? slot.hocPhiMoiGio : 30000}"
                                         onclick="openDatLichModal(this)"
                                         class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
                                     Đặt Lịch Ngay
@@ -280,12 +280,11 @@
                                     <div class="text-lg md:text-xl font-extrabold text-brand-700" 
                                          th:text="${#numbers.formatDecimal(lop.hocPhiMoiHocVien, 0, 'COMMA', 0, 'POINT') + ' đ'}">1.500.000 đ</div>
                                 </div>
-                                <button type="button" 
-                                        th:attr="data-class-id=${lop.id}, data-class-title=${lop.tieuDeLop}, data-class-fee=${#numbers.formatDecimal(lop.hocPhiMoiHocVien, 0, 'COMMA', 0, 'POINT') + ' đ'}"
-                                        onclick="openRegisterModal(this.getAttribute('data-class-title'), this.getAttribute('data-class-fee'))"
-                                        class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-md transition duration-200">
-                                    Đăng Ký Học Ngay
-                                </button>
+                                <a th:href="@{/checkout(classId=${lop.id})}"
+                                   class="inline-flex items-center gap-1.5 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-md transition duration-200">
+                                    <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
+                                    <span>Đăng Ký &amp; Thanh Toán PayOS</span>
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -388,7 +387,7 @@
                             <span class="material-symbols-outlined text-xs">school</span> Lớp Kèm Trực Tuyến 1-1 & Nhóm
                         </span>
                         <div class="text-xs text-slate-400">Học phí chỉ từ</div>
-                        <div class="text-2xl md:text-3xl font-extrabold text-brand-700 mt-1">150.000 đ <span class="text-xs font-normal text-slate-500">/ giờ</span></div>
+                        <div class="text-2xl md:text-3xl font-extrabold text-brand-700 mt-1">30.000 đ <span class="text-xs font-normal text-slate-500">/ giờ</span></div>
                     </div>
 
                     <!-- Booking & Chat Actions -->

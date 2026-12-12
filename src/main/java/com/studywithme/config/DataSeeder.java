@@ -641,7 +641,7 @@ public class DataSeeder implements CommandLineRunner {
                 "chinh-phuc-diem-9-mon-toan-thpt",
                 "Khoá học toàn diện bám sát cấu trúc đề thi tốt nghiệp THPT Quốc Gia. Tổng hợp đầy đủ lý thuyết, phân dạng bài tập từ 7+ lên 9+, kỹ năng bấm máy Casio siêu nhanh và các chuyên đề Hình học không gian, Hàm số, Tích phân.",
                 "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1500000"), new BigDecimal("899000"), "CAP_3", 1240, new BigDecimal("4.95"), 158,
+                new BigDecimal("50000"), new BigDecimal("35000"), "CAP_3", 1240, new BigDecimal("4.95"), 158,
                 gvNam, dmToanThpt);
 
         // Khóa 2: IELTS 7.0+
@@ -649,7 +649,7 @@ public class DataSeeder implements CommandLineRunner {
                 "but-pha-ielts-academic-7-0-toan-dien",
                 "Lộ trình tinh gọn dành cho học viên mục tiêu band 7.0+ IELTS. Nâng cấp từ vựng C1-C2, chiến thuật Writing Task 1 & 2 logic, phản xạ Speaking tự nhiên với giảng viên 8.5 Overall.",
                 "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("2400000"), new BigDecimal("1650000"), "IELTS", 980, new BigDecimal("5.00"), 192,
+                new BigDecimal("50000"), new BigDecimal("45000"), "IELTS", 980, new BigDecimal("5.00"), 192,
                 gvMaiAnh, dmIelts);
 
         // Khóa 3: Vật Lý 12
@@ -657,7 +657,7 @@ public class DataSeeder implements CommandLineRunner {
                 "lay-goc-nang-cao-vat-ly-12",
                 "Phương pháp tư duy trực quan đồ thị và thí nghiệm ảo. Giải quyết triệt để các câu hỏi phân loại Dao động cơ, Sóng cơ và Dòng điện xoay chiều một cách dễ hiểu nhất.",
                 "https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1200000"), new BigDecimal("699000"), "CAP_3", 820, new BigDecimal("4.88"), 95,
+                new BigDecimal("45000"), new BigDecimal("30000"), "CAP_3", 820, new BigDecimal("4.88"), 95,
                 gvQuan, dmVatLy);
 
         // Khóa 4: Toán vào 10
@@ -665,7 +665,7 @@ public class DataSeeder implements CommandLineRunner {
                 "chien-thuat-luyen-thi-vao-10-mon-toan",
                 "Bí quyết làm chủ đề thi tuyển sinh lớp 10 các tỉnh thành và trường chuyên. Rèn luyện kỹ năng trình bày chặt chẽ, tối ưu hóa điểm số phần Hình học và Bất đẳng thức.",
                 "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1100000"), new BigDecimal("599000"), "CAP_2", 750, new BigDecimal("4.92"), 84,
+                new BigDecimal("40000"), new BigDecimal("25000"), "CAP_2", 750, new BigDecimal("4.92"), 84,
                 gvNam, dmVao10);
 
         // Khóa 5: TOEIC 750+
@@ -673,7 +673,7 @@ public class DataSeeder implements CommandLineRunner {
                 "luyen-thi-toeic-cap-toc-750",
                 "Bộ mẹo tránh bẫy đề thi TOEIC mới nhất Format ETS. Nâng cao tốc độ Part 5-6-7, rèn tai nghe bắt từ khóa Part 3-4 để bứt phá mục tiêu chuẩn đầu ra đại học trong 2 tháng.",
                 "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1300000"), new BigDecimal("750000"), "TOEIC", 690, new BigDecimal("4.85"), 73,
+                new BigDecimal("45000"), new BigDecimal("32000"), "TOEIC", 690, new BigDecimal("4.85"), 73,
                 gvMaiAnh, dmToeic);
 
         // Khóa 6: Toán tư duy 4-5
@@ -681,7 +681,7 @@ public class DataSeeder implements CommandLineRunner {
                 "toan-tu-duy-giai-quyet-van-de-lop-4-5",
                 "Giúp học sinh tiểu học khơi gợi niềm đam mê Toán học qua sơ đồ tư duy, các câu đố logic Singapore, chuẩn bị vững chắc kiến thức chuyển cấp lên THCS và thi CLC.",
                 "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("950000"), new BigDecimal("499000"), "CAP_1", 560, new BigDecimal("4.96"), 67,
+                new BigDecimal("35000"), new BigDecimal("22000"), "CAP_1", 560, new BigDecimal("4.96"), 67,
                 gvHa, dmToanTieuHoc);
 
         // Khóa 7: KHTN lớp 9
@@ -689,7 +689,7 @@ public class DataSeeder implements CommandLineRunner {
                 "khoa-hoc-tu-nhien-lop-9-tron-bo",
                 "Bám sát bộ sách giáo khoa mới (Kết nối tri thức, Cánh diều). Tóm lược lý thuyết cốt lõi kèm chuỗi video thí nghiệm sống động giúp học sinh hiểu sâu nhớ lâu.",
                 "https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1000000"), new BigDecimal("550000"), "CAP_2", 480, new BigDecimal("4.89"), 52,
+                new BigDecimal("40000"), new BigDecimal("28000"), "CAP_2", 480, new BigDecimal("4.89"), 52,
                 gvQuan, dmKhtn);
 
         // Khóa 8: Tiếng Anh giao tiếp
@@ -697,7 +697,7 @@ public class DataSeeder implements CommandLineRunner {
                 "tieng-anh-giao-tiep-thuc-chien-cho-nguoi-mat-goc",
                 "Chuẩn hóa phát âm IPA từ con số 0. Tự tin giao tiếp các chủ đề đời sống và công sở chỉ sau 60 ngày với các tình huống đóng vai thực tế.",
                 "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1200000"), new BigDecimal("650000"), "IELTS", 430, new BigDecimal("4.91"), 46,
+                new BigDecimal("45000"), new BigDecimal("30000"), "IELTS", 430, new BigDecimal("4.91"), 46,
                 gvMaiAnh, dmGiaoTiep);
 
         // Khóa 9: Đang chờ duyệt (CHO_DUYET)
@@ -705,7 +705,7 @@ public class DataSeeder implements CommandLineRunner {
                 "luyen-de-dgnl-dhqg-2026-tu-duy-dinh-luong",
                 "Tổng hợp 20 đề thi chuẩn ma trận đề thi ĐGNL ĐHQG Hà Nội & TP.HCM. Phân tích chi tiết từng dạng câu hỏi phân loại điểm 900+ kèm video hướng dẫn phương pháp giải.",
                 "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1400000"), new BigDecimal("790000"), "CAP_3", 0, BigDecimal.ZERO, 0,
+                new BigDecimal("48000"), new BigDecimal("35000"), "CAP_3", 0, BigDecimal.ZERO, 0,
                 gvNam, dmToanThpt, TrangThaiKhoaHoc.CHO_DUYET, null);
 
         // Khóa 10: Đang chờ duyệt (CHO_DUYET)
@@ -713,7 +713,7 @@ public class DataSeeder implements CommandLineRunner {
                 "mastering-ielts-writing-task-2-8-0",
                 "Chiến lược tư duy phản biện và phát triển ý tưởng cho 5 dạng đề Writing Task 2. Cung cấp 50 bài luận mẫu Band 8.5 kèm hệ thống từ vựng C1-C2 chuyên sâu.",
                 "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("1800000"), new BigDecimal("990000"), "IELTS", 0, BigDecimal.ZERO, 0,
+                new BigDecimal("50000"), new BigDecimal("40000"), "IELTS", 0, BigDecimal.ZERO, 0,
                 gvMaiAnh, dmIelts, TrangThaiKhoaHoc.CHO_DUYET, null);
 
         // Khóa 11: Bị từ chối (TU_CHOI)
@@ -721,16 +721,16 @@ public class DataSeeder implements CommandLineRunner {
                 "tuyet-ky-bam-may-tinh-casio-580vnx",
                 "Kỹ thuật giải nhanh trắc nghiệm 30s các dạng Toán giải tích, đạo hàm và số phức dành cho học sinh lớp 12 chuẩn bị thi tốt nghiệp.",
                 "https://images.unsplash.com/photo-1594980596870-8aa52a78d8cd?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("800000"), new BigDecimal("390000"), "CAP_3", 0, BigDecimal.ZERO, 0,
+                new BigDecimal("35000"), new BigDecimal("20000"), "CAP_3", 0, BigDecimal.ZERO, 0,
                 gvNam, dmToanThpt, TrangThaiKhoaHoc.TU_CHOI,
                 "Video bài giảng chất lượng 360p mờ, âm thanh micro có tiếng ồn và đề cương chưa đầy đủ các chương trọng tâm.");
 
-        // Khóa 12: Khóa học Test Cổng Thanh Toán VietQR payOS giá 5.000 VNĐ
-        taoKhoaHoc("[TEST] Khóa Học Trải Nghiệm Thanh Toán VietQR payOS (5.000đ)",
+        // Khóa 12: Khóa học Test Cổng Thanh Toán VietQR payOS giá 20.000 VNĐ
+        taoKhoaHoc("[TEST] Khóa Học Trải Nghiệm Thanh Toán VietQR payOS (20.000đ)",
                 "khoa-hoc-test-thanh-toan-payos-5k",
-                "Khóa học chuyên dụng để học viên và giảng viên kiểm thử tính năng quét mã VietQR tự động qua cổng thanh toán payOS với mức học phí tượng trưng chỉ 5.000 VNĐ.",
+                "Khóa học chuyên dụng để học viên và giảng viên kiểm thử tính năng quét mã VietQR tự động qua cổng thanh toán payOS với mức học phí tượng trưng chỉ 20.000 VNĐ.",
                 "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&auto=format&fit=crop&q=80",
-                new BigDecimal("50000"), new BigDecimal("5000"), "CAP_3", 25, new BigDecimal("5.00"), 10,
+                new BigDecimal("50000"), new BigDecimal("20000"), "CAP_3", 25, new BigDecimal("5.00"), 10,
                 gvNam, dmToanThpt);
 
         logger.info(">>> Đã khởi tạo các khóa học mẫu (bao gồm khóa học test 5.000đ) thành công.");
@@ -823,7 +823,7 @@ public class DataSeeder implements CommandLineRunner {
                     .tieuDeLop("Lớp Kèm Toán 12 Nâng Cao - Ôn Thi THPT Quốc Gia Điểm 9+")
                     .moTaLop("Học trực tuyến tương tác 2 chiều qua Google Meet. Luyện chuyên đề Hàm số, Tọa độ không gian Oxyz và Tích phân vận dụng cao.")
                     .siSoToiDa(15)
-                    .hocPhiMoiHocVien(new BigDecimal("1500000"))
+                    .hocPhiMoiHocVien(new BigDecimal("35000"))
                     .lichHocTrongTuan("Thứ 2 & Thứ 5 (19:30 - 21:00)")
                     .linkPhongHoc("https://meet.google.com/studywithme-math")
                     .trangThai(com.studywithme.entity.enums.giaovien.TrangThaiLopHoc.DANG_MO_DANG_KY)
@@ -835,7 +835,7 @@ public class DataSeeder implements CommandLineRunner {
                     .tieuDeLop("Khóa Gia Sư 1-Kèm-1: Chinh Phục Hình Học Không Gian")
                     .moTaLop("Kèm riêng 1-1 hỗ trợ lấy lại gốc hình học không gian, dựng hình, khoảng cách và góc theo phương pháp tọa độ hóa.")
                     .siSoToiDa(1)
-                    .hocPhiMoiHocVien(new BigDecimal("3500000"))
+                    .hocPhiMoiHocVien(new BigDecimal("50000"))
                     .lichHocTrongTuan("Thứ 7 & Chủ Nhật (08:30 - 10:00)")
                     .linkPhongHoc("https://meet.google.com/studywithme-math1on1")
                     .trangThai(com.studywithme.entity.enums.giaovien.TrangThaiLopHoc.DANG_MO_DANG_KY)
@@ -849,7 +849,7 @@ public class DataSeeder implements CommandLineRunner {
                     .tieuDeLop("Lớp IELTS Speaking & Writing Intensive 7.0+ (Nhóm Nhỏ 8 Bạn)")
                     .moTaLop("Sửa bài 1-1 từng tuần, mock test speaking trực tiếp với giảng viên đạt IELTS 8.5. Cung cấp bộ Forecast đề thi mới nhất.")
                     .siSoToiDa(8)
-                    .hocPhiMoiHocVien(new BigDecimal("2800000"))
+                    .hocPhiMoiHocVien(new BigDecimal("45000"))
                     .lichHocTrongTuan("Thứ 3 & Thứ 6 (20:00 - 21:30)")
                     .linkPhongHoc("https://meet.google.com/studywithme-ielts")
                     .trangThai(com.studywithme.entity.enums.giaovien.TrangThaiLopHoc.DANG_MO_DANG_KY)
@@ -863,7 +863,7 @@ public class DataSeeder implements CommandLineRunner {
                     .tieuDeLop("Lớp Bứt Phá Vật Lý 12 - Chuyên Đề Dao Động Cơ & Điện Xoay Chiều")
                     .moTaLop("Phương pháp giải nhanh bằng vòng tròn lượng giác và giản đồ vecto buộc chuẩn. Bài tập trắc nghiệm có chấm điểm tự động.")
                     .siSoToiDa(12)
-                    .hocPhiMoiHocVien(new BigDecimal("1400000"))
+                    .hocPhiMoiHocVien(new BigDecimal("30000"))
                     .lichHocTrongTuan("Thứ 4 & Thứ 7 (18:30 - 20:00)")
                     .linkPhongHoc("https://meet.google.com/studywithme-physics")
                     .trangThai(com.studywithme.entity.enums.giaovien.TrangThaiLopHoc.DANG_MO_DANG_KY)

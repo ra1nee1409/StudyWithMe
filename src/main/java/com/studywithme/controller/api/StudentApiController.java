@@ -4,11 +4,14 @@ import com.studywithme.dto.request.TienDoBaiHocRequest;
 import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.response.PhongHocDto;
 import com.studywithme.dto.response.TienDoKhoaHocResponse;
+import com.studywithme.entity.DangKyLopHoc;
 import com.studywithme.entity.DonHang;
 import com.studywithme.entity.GhiDanhKhoaHoc;
 import com.studywithme.entity.KhoaHoc;
+import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
+import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.DonHangRepository;
 import com.studywithme.repository.GhiDanhKhoaHocRepository;
 import com.studywithme.repository.KhoaHocRepository;
@@ -42,6 +45,7 @@ public class StudentApiController {
     private final StudentLearningService studentLearningService;
     private final NguoiDungRepository nguoiDungRepository;
     private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
+    private final DangKyLopHocRepository dangKyLopHocRepository;
     private final DonHangRepository donHangRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
@@ -50,6 +54,7 @@ public class StudentApiController {
     public StudentApiController(StudentLearningService studentLearningService,
                                 NguoiDungRepository nguoiDungRepository,
                                 GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository,
+                                DangKyLopHocRepository dangKyLopHocRepository,
                                 DonHangRepository donHangRepository,
                                 KhoaHocRepository khoaHocRepository,
                                 LopHocTrucTuyenRepository lopHocTrucTuyenRepository,
@@ -57,6 +62,7 @@ public class StudentApiController {
         this.studentLearningService = studentLearningService;
         this.nguoiDungRepository = nguoiDungRepository;
         this.ghiDanhKhoaHocRepository = ghiDanhKhoaHocRepository;
+        this.dangKyLopHocRepository = dangKyLopHocRepository;
         this.donHangRepository = donHangRepository;
         this.khoaHocRepository = khoaHocRepository;
         this.lopHocTrucTuyenRepository = lopHocTrucTuyenRepository;
@@ -101,6 +107,36 @@ public class StudentApiController {
             return item;
         }).toList();
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách khóa học đã ghi danh thành công", data));
+    }
+
+    /**
+     * Danh sách lớp học trực tuyến đã đăng ký của học viên
+     */
+    @GetMapping("/api/hoc-vien/lop-hoc")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> layLopHocCuaToi(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            Principal principal) {
+        Long userId = resolveUserId(userPrincipal, principal);
+        paymentService.dongBoDonHangChoThanhToan(userId);
+        List<DangKyLopHoc> list = dangKyLopHocRepository.findByHocVienId(userId);
+        List<Map<String, Object>> data = list.stream().map(dk -> {
+            LopHocTrucTuyen lh = dk.getLopHoc();
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", dk.getId());
+            item.put("lopHocId", lh != null ? lh.getId() : null);
+            item.put("tieuDeLop", lh != null ? lh.getTieuDeLop() : null);
+            item.put("lichHocTrongTuan", lh != null ? lh.getLichHocTrongTuan() : null);
+            item.put("ngayBatDau", lh != null ? lh.getNgayBatDau() : null);
+            item.put("ngayKetThuc", lh != null ? lh.getNgayKetThuc() : null);
+            item.put("linkPhongHoc", lh != null ? lh.getLinkPhongHoc() : null);
+            item.put("tenDanhMuc", lh != null && lh.getDanhMuc() != null ? lh.getDanhMuc().getTenDanhMuc() : null);
+            item.put("tenGiangVien", lh != null && lh.getGiangVien() != null && lh.getGiangVien().getNguoiDung() != null
+                    ? lh.getGiangVien().getNguoiDung().getHoTen() : null);
+            item.put("trangThaiThamGia", dk.getTrangThaiThamGia() != null ? dk.getTrangThaiThamGia().name() : null);
+            item.put("ngayDangKy", dk.getNgayDangKy());
+            return item;
+        }).toList();
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách lớp học trực tuyến thành công", data));
     }
 
     /**

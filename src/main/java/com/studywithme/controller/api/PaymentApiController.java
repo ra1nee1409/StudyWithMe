@@ -149,6 +149,17 @@ public class PaymentApiController {
             if (principal == null || ownerEmail == null || !ownerEmail.equalsIgnoreCase(principal.getName())) {
                 throw new AccessDeniedException("Bạn không có quyền kiểm tra đơn hàng này.");
             }
+        } else if (donHang == null && !isAdmin(authentication)) {
+            DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayos(orderCode).orElse(null);
+            if (caHoc != null) {
+                String studentEmail = caHoc.getHocVien() != null ? caHoc.getHocVien().getEmail() : null;
+                String tutorEmail = caHoc.getGiangVien() != null && caHoc.getGiangVien().getNguoiDung() != null
+                        ? caHoc.getGiangVien().getNguoiDung().getEmail() : null;
+                String caller = principal != null ? principal.getName() : null;
+                if (caller == null || (!caller.equalsIgnoreCase(studentEmail) && !caller.equalsIgnoreCase(tutorEmail))) {
+                    throw new AccessDeniedException("Bạn không có quyền kiểm tra ca học này.");
+                }
+            }
         }
         PaymentResultDto result = paymentService.xuLyPayOsCallback(orderCode);
         if (result.isThanhCong()) {

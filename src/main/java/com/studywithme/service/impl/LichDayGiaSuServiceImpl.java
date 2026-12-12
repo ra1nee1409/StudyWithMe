@@ -110,7 +110,7 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
         slotEntity.setGioBatDau(request.getGioBatDau());
         slotEntity.setGioKetThuc(request.getGioKetThuc());
         slotEntity.setLoaiLich(request.getLoaiLich() != null ? request.getLoaiLich() : LoaiLichDay.CO_DINH);
-        slotEntity.setHocPhiMoiGio(request.getHocPhiMoiGio() != null ? request.getHocPhiMoiGio() : BigDecimal.valueOf(150000));
+        slotEntity.setHocPhiMoiGio(request.getHocPhiMoiGio() != null ? request.getHocPhiMoiGio() : BigDecimal.valueOf(30000));
         slotEntity.setGhiChu(request.getGhiChu());
 
         return lichDayGiaSuRepository.save(slotEntity);

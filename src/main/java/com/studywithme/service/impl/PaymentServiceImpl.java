@@ -4,6 +4,7 @@ import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.cart.PaymentResultDto;
 import com.studywithme.entity.*;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.giaovien.TrangThaiLopHoc;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.entity.enums.shared.PhuongThucThanhToan;
@@ -45,6 +46,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final ChiTietDonHangRepository chiTietDonHangRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final DangKyLopHocRepository dangKyLopHocRepository;
     private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     private final DatLich1k1Repository datLich1k1Repository;
     private final PayOsService payOsService;
@@ -52,19 +54,22 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public Map<String, String> taoDonHangVaLayUrlPayOs(CheckoutRequest request, NguoiDung nguoiDung, String baseUrl) {
-        List<Long> courseIds = request.getCourseIds();
-        if (courseIds == null || courseIds.isEmpty()) {
-            throw new IllegalArgumentException("Đơn hàng phải chứa ít nhất 1 khóa học.");
+        List<Long> distinctCourseIds = request.getCourseIds() == null ? List.of()
+                : request.getCourseIds().stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> distinctClassIds = request.getClassIds() == null ? List.of()
+                : request.getClassIds().stream().filter(Objects::nonNull).distinct().toList();
+        if (distinctCourseIds.isEmpty() && distinctClassIds.isEmpty()) {
+            throw new IllegalArgumentException("Đơn hàng phải chứa ít nhất 1 khóa học hoặc lớp học trực tuyến.");
         }
 
-        List<Long> distinctIds = courseIds.stream().filter(Objects::nonNull).distinct().toList();
-        if (distinctIds.isEmpty()) {
-            throw new IllegalArgumentException("Danh sách mã khóa học không hợp lệ.");
-        }
-
-        List<KhoaHoc> khoaHocs = khoaHocRepository.findAllById(distinctIds);
-        if (khoaHocs.size() != distinctIds.size()) {
+        List<KhoaHoc> khoaHocs = distinctCourseIds.isEmpty() ? List.of() : khoaHocRepository.findAllById(distinctCourseIds);
+        if (khoaHocs.size() != distinctCourseIds.size()) {
             throw new ResourceNotFoundException("Một hoặc nhiều khóa học trong giỏ hàng không tồn tại.");
+        }
+
+        List<LopHocTrucTuyen> lopHocs = distinctClassIds.isEmpty() ? List.of() : lopHocTrucTuyenRepository.findAllById(distinctClassIds);
+        if (lopHocs.size() != distinctClassIds.size()) {
+            throw new ResourceNotFoundException("Một hoặc nhiều lớp học trực tuyến không tồn tại.");
         }
 
         BigDecimal tongTien = BigDecimal.ZERO;
@@ -84,6 +89,28 @@ public class PaymentServiceImpl implements PaymentService {
                     : (kh.getGiaGoc() != null ? kh.getGiaGoc() : BigDecimal.ZERO);
             if (gia.compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Giá khóa học không hợp lệ.");
+            }
+            tongTien = tongTien.add(gia);
+        }
+
+        for (LopHocTrucTuyen lh : lopHocs) {
+            if (lh.getTrangThai() != TrangThaiLopHoc.DANG_MO_DANG_KY) {
+                throw new IllegalArgumentException("Lớp học '" + lh.getTieuDeLop() + "' hiện không mở đăng ký.");
+            }
+            if (dangKyLopHocRepository.existsByHocVienIdAndLopHocId(nguoiDung.getId(), lh.getId())) {
+                throw new IllegalArgumentException("Bạn đã đăng ký lớp học '" + lh.getTieuDeLop() + "' trước đó.");
+            }
+            if (lh.getSiSoToiDa() != null && lh.getSiSoToiDa() > 0
+                    && dangKyLopHocRepository.countByLopHocId(lh.getId()) >= lh.getSiSoToiDa()) {
+                throw new IllegalArgumentException("Lớp học '" + lh.getTieuDeLop() + "' đã đủ sĩ số.");
+            }
+            if (lh.getGiangVien() != null && lh.getGiangVien().getNguoiDung() != null
+                    && lh.getGiangVien().getNguoiDung().getId().equals(nguoiDung.getId())) {
+                throw new IllegalArgumentException("Bạn không thể tự đăng ký lớp học do chính mình mở.");
+            }
+            BigDecimal gia = lh.getHocPhiMoiHocVien() != null ? lh.getHocPhiMoiHocVien() : BigDecimal.ZERO;
+            if (gia.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Học phí lớp học không hợp lệ.");
             }
             tongTien = tongTien.add(gia);
         }
@@ -108,6 +135,19 @@ public class PaymentServiceImpl implements PaymentService {
                     .donHang(donHang)
                     .loaiSanPham(LoaiSanPhamDonHang.KHOA_HOC_VIDEO)
                     .sanPhamId(kh.getId())
+                    .donGia(giaBan)
+                    .build();
+            chiTietDonHangRepository.save(chiTiet);
+            donHang.getDanhSachChiTiet().add(chiTiet);
+        }
+
+        for (LopHocTrucTuyen lh : lopHocs) {
+            BigDecimal giaBan = lh.getHocPhiMoiHocVien() != null ? lh.getHocPhiMoiHocVien() : BigDecimal.ZERO;
+
+            ChiTietDonHang chiTiet = ChiTietDonHang.builder()
+                    .donHang(donHang)
+                    .loaiSanPham(LoaiSanPhamDonHang.LOP_HOC_GIA_SU)
+                    .sanPhamId(lh.getId())
                     .donGia(giaBan)
                     .build();
             chiTietDonHangRepository.save(chiTiet);
@@ -153,6 +193,10 @@ public class PaymentServiceImpl implements PaymentService {
 
         DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
         if (donHang == null) {
+            DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayos(orderCode).orElse(null);
+            if (caHoc != null) {
+                return xuLyPayOsCallback1k1(caHoc, orderCode);
+            }
             return PaymentResultDto.builder()
                     .thanhCong(false)
                     .maLoi("ORDER_NOT_FOUND")
@@ -260,6 +304,94 @@ public class PaymentServiceImpl implements PaymentService {
                 .build();
     }
 
+    private PaymentResultDto xuLyPayOsCallback1k1(DatLich1k1 caHoc, Long orderCode) {
+        String title = "Ca học 1-1" + (caHoc.getGiangVien() != null && caHoc.getGiangVien().getNguoiDung() != null
+                ? " với " + caHoc.getGiangVien().getNguoiDung().getHoTen()
+                : "");
+
+        if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
+            return PaymentResultDto.builder()
+                    .thanhCong(true)
+                    .maDonHang(caHoc.getMaDatLich())
+                    .maGiaoDich(caHoc.getMaGiaoDichPayos() != null ? caHoc.getMaGiaoDichPayos() : String.valueOf(orderCode))
+                    .soTien(caHoc.getHocPhiCaHoc())
+                    .nganHang("VietQR / payOS")
+                    .thoiGianThanhToan(LocalDateTime.now())
+                    .danhSachKhoaHoc(List.of(title))
+                    .thongDiep("Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!")
+                    .build();
+        }
+
+        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
+                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
+            return PaymentResultDto.builder()
+                    .thanhCong(false)
+                    .maDonHang(caHoc.getMaDatLich())
+                    .maLoi(caHoc.getTrangThai().name())
+                    .thongDiep("Ca học đã bị hủy hoặc không ở trạng thái chờ thanh toán.")
+                    .soTien(caHoc.getHocPhiCaHoc())
+                    .build();
+        }
+
+        PaymentLink linkInfo = payOsService.layThongTinThanhToan(orderCode);
+        if (linkInfo != null && linkInfo.getStatus() != null) {
+            String statusName = linkInfo.getStatus().name();
+            if ("PAID".equalsIgnoreCase(statusName)) {
+                long expectedVal = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc().longValue() : 0L;
+                Long amountPaid = linkInfo.getAmountPaid();
+                if (expectedVal > 0 && (amountPaid == null || amountPaid < expectedVal)) {
+                    return PaymentResultDto.builder()
+                            .thanhCong(false)
+                            .maDonHang(caHoc.getMaDatLich())
+                            .maLoi("AMOUNT_MISMATCH")
+                            .thongDiep("Số tiền đã thanh toán trên PayOS chưa đủ học phí ca học.")
+                            .soTien(caHoc.getHocPhiCaHoc())
+                            .build();
+                }
+                boolean activated = payOsService.kichHoatDonHang(orderCode, String.valueOf(orderCode),
+                        amountPaid != null ? amountPaid : expectedVal);
+                if (!activated) {
+                    return PaymentResultDto.builder()
+                            .thanhCong(false)
+                            .maDonHang(caHoc.getMaDatLich())
+                            .maLoi("ACTIVATION_FAILED")
+                            .thongDiep("Không thể kích hoạt ký quỹ ca học. Vui lòng liên hệ hỗ trợ.")
+                            .soTien(caHoc.getHocPhiCaHoc())
+                            .build();
+                }
+                return PaymentResultDto.builder()
+                        .thanhCong(true)
+                        .maDonHang(caHoc.getMaDatLich())
+                        .maGiaoDich(String.valueOf(orderCode))
+                        .soTien(caHoc.getHocPhiCaHoc())
+                        .nganHang("VietQR / payOS")
+                        .thoiGianThanhToan(LocalDateTime.now())
+                        .danhSachKhoaHoc(List.of(title))
+                        .thongDiep("Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!")
+                        .build();
+            }
+            if ("CANCELLED".equalsIgnoreCase(statusName) || "EXPIRED".equalsIgnoreCase(statusName)) {
+                caHoc.setOrderCodePayos(null);
+                datLich1k1Repository.save(caHoc);
+                return PaymentResultDto.builder()
+                        .thanhCong(false)
+                        .maDonHang(caHoc.getMaDatLich())
+                        .maLoi(statusName.toUpperCase())
+                        .thongDiep("Giao dịch ký quỹ đã bị hủy hoặc hết hạn trên cổng VietQR payOS.")
+                        .soTien(caHoc.getHocPhiCaHoc())
+                        .build();
+            }
+        }
+
+        return PaymentResultDto.builder()
+                .thanhCong(false)
+                .maDonHang(caHoc.getMaDatLich())
+                .maLoi("PENDING")
+                .thongDiep("Giao dịch ký quỹ đang chờ thanh toán hoặc chưa hoàn tất chuyển khoản.")
+                .soTien(caHoc.getHocPhiCaHoc())
+                .build();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public DonHang layDonHangTheoMa(String maDonHang) {
@@ -312,8 +444,8 @@ public class PaymentServiceImpl implements PaymentService {
             return 0;
         }
         return dongBoDanhSachCaHoc1k1(datLich1k1Repository
-                .findTop5ByHocVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
-                        hocVienId, TrangThaiDatLich.CHO_THANH_TOAN));
+                .findTop5ByHocVienIdAndTrangThaiInAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+                        hocVienId, List.of(TrangThaiDatLich.CHO_THANH_TOAN, TrangThaiDatLich.CHO_XAC_NHAN)));
     }
 
     @Override
@@ -322,8 +454,8 @@ public class PaymentServiceImpl implements PaymentService {
             return 0;
         }
         return dongBoDanhSachCaHoc1k1(datLich1k1Repository
-                .findTop5ByGiangVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
-                        giangVienId, TrangThaiDatLich.CHO_THANH_TOAN));
+                .findTop5ByGiangVienIdAndTrangThaiInAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+                        giangVienId, List.of(TrangThaiDatLich.CHO_THANH_TOAN, TrangThaiDatLich.CHO_XAC_NHAN)));
     }
 
     private int dongBoDanhSachCaHoc1k1(List<DatLich1k1> pendingSessions) {

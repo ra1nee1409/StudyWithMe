@@ -20,50 +20,46 @@
       </nav>
 
       <!-- Hero Header Section -->
-      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary via-primary-container to-secondary text-white p-8 sm:p-12 mb-10 shadow-lg">
-        <div class="absolute -right-10 -bottom-10 w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="relative z-10 max-w-3xl">
-          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold uppercase tracking-wider mb-4">
-            <span class="material-symbols-outlined text-[16px]">school</span>
-            Thư Viện Khóa Học Bản Quyền
-          </span>
-          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight mb-4 leading-tight">
-            Khám Phá Các Khóa Học Hàng Đầu Tại StudyWithMe
+      <div class="rounded-2xl bg-surface-card border border-outline-variant p-6 sm:p-10 mb-8 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+        <div class="max-w-3xl">
+          <p class="text-xs font-medium text-primary mb-2">Thư viện khóa học video</p>
+          <h1 class="text-2xl sm:text-4xl font-semibold text-on-surface tracking-tight mb-3 leading-tight">
+            Khám phá khóa học tại StudyWithMe
           </h1>
-          <p class="text-base sm:text-lg text-white/90 leading-relaxed font-normal">
-            Học tập chủ động cùng các gia sư & thủ khoa xuất sắc. Chương trình bám sát kiến thức từ Lớp 1 đến Lớp 12 và luyện thi chứng chỉ quốc tế.
+          <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+            Học chủ động cùng các gia sư đã kiểm duyệt. Chương trình bám sát kiến thức từ Lớp 1 đến Lớp 12 và luyện thi IELTS, TOEIC.
           </p>
 
           <!-- Quick Category Filters -->
           <div class="flex flex-wrap items-center gap-2 pt-6">
             <a th:href="@{/khoa-hoc}" 
-               th:classappend="${thePhanLoai == null or thePhanLoai == ''} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == null or thePhanLoai == ''} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               Tất cả
             </a>
             <a th:href="@{/khoa-hoc(thePhanLoai='CAP_3')}" 
-               th:classappend="${thePhanLoai == 'CAP_3'} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == 'CAP_3'} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               THPT (Lớp 10-12)
             </a>
             <a th:href="@{/khoa-hoc(thePhanLoai='CAP_2')}" 
-               th:classappend="${thePhanLoai == 'CAP_2'} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == 'CAP_2'} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               THCS (Lớp 6-9)
             </a>
             <a th:href="@{/khoa-hoc(thePhanLoai='CAP_1')}" 
-               th:classappend="${thePhanLoai == 'CAP_1'} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == 'CAP_1'} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               Tiểu học (Lớp 1-5)
             </a>
             <a th:href="@{/khoa-hoc(thePhanLoai='IELTS')}" 
-               th:classappend="${thePhanLoai == 'IELTS'} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == 'IELTS'} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               Luyện thi IELTS
             </a>
             <a th:href="@{/khoa-hoc(thePhanLoai='TOEIC')}" 
-               th:classappend="${thePhanLoai == 'TOEIC'} ? 'bg-white text-primary font-bold shadow-md' : 'bg-white/15 text-white hover:bg-white/25'"
-               class="px-4 py-2 rounded-full text-xs font-medium transition-all">
+               th:classappend="${thePhanLoai == 'TOEIC'} ? 'bg-primary text-white font-medium border-primary' : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary'"
+               class="px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors">
               Chứng chỉ TOEIC
             </a>
           </div>
@@ -74,7 +70,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
 
         <!-- ==================== SIDEBAR FILTER ==================== -->
-        <aside class="lg:col-span-1 bg-surface-container-lowest border border-surface-container rounded-2xl p-6 shadow-sm sticky top-28">
+        <aside class="lg:col-span-1 bg-surface-container-lowest border border-surface-container rounded-2xl p-6 shadow-sm lg:sticky lg:top-28">
           <form id="filterForm" th:action="@{/khoa-hoc}" method="get" class="space-y-6">
             
             <!-- Filter Header & Reset Button -->

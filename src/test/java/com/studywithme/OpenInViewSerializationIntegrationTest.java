@@ -291,7 +291,8 @@ class OpenInViewSerializationIntegrationTest {
             // 1. Public Web Pages (kiểm tra render trọn vẹn tới </html>, không nổ LazyInitializationException)
             mockMvc.perform(get("/"))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("</html>")));
+                    .andExpect(content().string(containsString("</html>")))
+                    .andExpect(content().string(not(containsString("src=\"\""))));
 
             mockMvc.perform(get("/khoa-hoc"))
                     .andExpect(status().isOk())
@@ -313,7 +314,8 @@ class OpenInViewSerializationIntegrationTest {
             mockMvc.perform(get("/api/public/khoa-hoc"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.thanhCong").value(true))
-                    .andExpect(jsonPath("$.duLieu.content").isNotEmpty());
+                    .andExpect(jsonPath("$.duLieu.content").isNotEmpty())
+                    .andExpect(jsonPath("$.duLieu.content[0].danhSachChuongHoc").isEmpty());
 
             mockMvc.perform(get("/api/public/khoa-hoc/" + slug))
                     .andExpect(status().isOk())
@@ -339,7 +341,8 @@ class OpenInViewSerializationIntegrationTest {
             mockMvc.perform(get("/api/public/giang-vien/" + tutorProfile.getId() + "/khoa-hoc"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.thanhCong").value(true))
-                    .andExpect(jsonPath("$.duLieu[*].duongDanSlug", hasItems(slug, freeSlug)));
+                    .andExpect(jsonPath("$.duLieu[*].duongDanSlug", hasItems(slug, freeSlug)))
+                    .andExpect(jsonPath("$.duLieu[0].danhSachChuongHoc").isEmpty());
 
             // 3. Student Web & API với dữ liệu thật (đơn hàng, ghi danh, lớp học)
             mockMvc.perform(get("/student/dashboard").header("Authorization", "Bearer " + studentToken))

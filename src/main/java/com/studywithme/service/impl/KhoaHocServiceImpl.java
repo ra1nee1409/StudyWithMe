@@ -6,6 +6,7 @@ import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.service.KhoaHocService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ public class KhoaHocServiceImpl implements KhoaHocService {
         String cleanKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String cleanThePhanLoai = StringUtils.hasText(thePhanLoai) ? thePhanLoai.trim() : null;
 
-        Page<KhoaHoc> page = khoaHocRepository.locKhoaHoc(
+        return khoaHocRepository.locKhoaHoc(
                 cleanKeyword,
                 danhMucId,
                 cleanThePhanLoai,
@@ -47,8 +48,6 @@ public class KhoaHocServiceImpl implements KhoaHocService {
                 giaMax,
                 soSaoMin,
                 pageable);
-        page.getContent().forEach(this::khoiTaoDeCuong);
-        return page;
     }
 
     @Override
@@ -75,15 +74,14 @@ public class KhoaHocServiceImpl implements KhoaHocService {
             return List.of();
         }
         long excludeId = khoaHocId != null ? khoaHocId : -1L;
-        List<KhoaHoc> list = khoaHocRepository.findTop4ByDanhMucIdAndIdNotAndTrangThaiOrderByTongSoHocVienDesc(
+        return khoaHocRepository.findTop4ByDanhMucIdAndIdNotAndTrangThaiOrderByTongSoHocVienDesc(
                 danhMucId,
                 excludeId,
                 TrangThaiKhoaHoc.DA_XUAT_BAN);
-        list.forEach(this::khoiTaoDeCuong);
-        return list;
     }
 
     @Override
+    @Cacheable("top8KhoaHocNoiBat")
     public List<TopKhoaHocDto> layTop8KhoaHocNoiBat() {
         List<KhoaHoc> courses = khoaHocRepository
                 .findTop8ByTrangThaiOrderByTongSoHocVienDesc(TrangThaiKhoaHoc.DA_XUAT_BAN);

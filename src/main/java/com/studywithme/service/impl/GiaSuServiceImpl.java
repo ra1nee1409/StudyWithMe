@@ -86,18 +86,8 @@ public class GiaSuServiceImpl implements GiaSuService {
         if (!isApproved) {
             return List.of();
         }
-        List<KhoaHoc> list = khoaHocRepository.findByGiangVienIdAndTrangThaiOrderByNgayTaoDesc(
+        return khoaHocRepository.findByGiangVienIdAndTrangThaiOrderByNgayTaoDesc(
                 giangVienId, TrangThaiKhoaHoc.DA_XUAT_BAN);
-        list.forEach(kh -> {
-            if (kh.getDanhSachChuongHoc() != null) {
-                kh.getDanhSachChuongHoc().forEach(c -> {
-                    if (c.getDanhSachBaiHoc() != null) {
-                        c.getDanhSachBaiHoc().size();
-                    }
-                });
-            }
-        });
-        return list;
     }
 
     @Override

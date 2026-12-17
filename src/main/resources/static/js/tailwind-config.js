@@ -21,7 +21,7 @@ tailwind.config = {
         "on-tertiary-container": "#5b1f00",
         "primary-fixed-dim": "#7dd0ff",
         "on-primary": "#ffffff",
-        "outline-variant": "#bdc8d1",
+        "outline-variant": "#e2e8f0",
         "primary-container": "#00a5df",
         "outline": "#6e7880",
         "error": "#ba1a1a",
@@ -106,16 +106,16 @@ tailwind.config = {
       },
       fontSize: {
         "body-md": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
-        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
-        "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "600" }],
+        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+        "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
         "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
         "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
-        "display": ["40px", { "lineHeight": "52px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
-        "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "700" }],
-        "headline-lg": ["30px", { "lineHeight": "38px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
-        "body-lg": ["16px", { "lineHeight": "26px", "fontWeight": "400" }],
-        "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
-        "display-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+        "display": ["38px", { "lineHeight": "46px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+        "label-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+        "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+        "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+        "display-mobile": ["30px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
         "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }]
       }
     }

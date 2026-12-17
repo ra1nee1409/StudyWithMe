@@ -21,135 +21,109 @@
         <span class="text-sm font-semibold" th:text="${message}"></span>
       </div>
 
-      <!-- 1. Header Banner: Chào mừng học viên -->
-      <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-surface-card via-surface-card to-accent-cyan-subtle/40 p-6 rounded-2xl shadow-sm border border-surface-container/40">
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-status-success/10 text-status-success text-xs font-semibold">
-              <span class="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse"></span>
-              Trạng thái: Đang theo học tích cực
-            </span>
-            <span class="text-outline-variant">•</span>
-            <span class="text-xs text-on-surface-variant font-medium">Học kỳ 1 • Niên khóa 2026</span>
-          </div>
-          <h1 class="text-2xl font-bold text-on-surface tracking-tight">
-            Xin chào, <span class="text-primary" th:text="${studentName ?: 'Học viên'}">Bạn</span>! 🚀
+      <!-- 1. Header -->
+      <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-card p-6 rounded-xl border border-outline-variant">
+        <div class="flex flex-col gap-1">
+          <span class="text-xs text-on-surface-variant font-medium">Học kỳ 1 • Niên khóa 2026</span>
+          <h1 class="text-2xl font-semibold text-on-surface tracking-tight">
+            Tổng quan học tập — <span class="text-primary" th:text="${studentName ?: 'Học viên'}">Bạn</span>
           </h1>
           <p class="text-xs text-on-surface-variant">
-            Hãy duy trì phong độ học tập nhé! Kiểm tra ca học trực tuyến hôm nay và bài tập cần chuẩn bị bên dưới.
+            Theo dõi lớp trực tuyến, ca học 1-1 và tiến độ các khóa video đã ghi danh.
           </p>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <a th:href="@{/student/lich-hoc}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container shadow-sm transition-all">
-            <span class="material-symbols-outlined text-[18px]">calendar_month</span>
-            <span>Thời Khóa Biểu Tuần</span>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <a th:href="@{/student/lich-hoc}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary-container transition-colors">
+            <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+            <span>Thời khóa biểu</span>
           </a>
-          <a th:href="@{/#tim-gia-su}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-xs font-bold hover:bg-surface-container border border-surface-container transition-all">
-            <span class="material-symbols-outlined text-[18px]">person_search</span>
-            <span>Tìm Thêm Gia Sư</span>
+          <a th:href="@{/#tim-gia-su}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-low text-on-surface text-xs font-medium hover:bg-surface-container border border-outline-variant transition-colors">
+            <span class="material-symbols-outlined text-[16px]">person_search</span>
+            <span>Tìm gia sư</span>
           </a>
         </div>
       </section>
 
       <!-- 2. Thống kê KPI Học tập -->
-      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <!-- Metric 1: Lớp học đang tham gia -->
-        <a th:href="@{/student/lop-hoc}" class="bg-surface-card p-5 rounded-xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 hover:border-primary transition-all group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-medium group-hover:text-primary transition-colors">Lớp trực tuyến đang theo học</span>
-            <div class="w-10 h-10 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[22px]">video_camera_front</span>
-            </div>
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+        <a th:href="@{/student/lop-hoc}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex items-center gap-4 hover:border-primary/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">videocam</span>
           </div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${(soLopDangHoc ?: 0) + (soCaHoc1k1 ?: 0)}">0</span>
-            <span class="text-xs text-on-surface-variant font-medium">lớp &amp; ca 1-1</span>
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Lớp &amp; ca học đang theo</p>
+            <p class="text-2xl font-bold text-on-surface mt-0.5"><span th:text="${(soLopDangHoc ?: 0) + (soCaHoc1k1 ?: 0)}">0</span> <span class="text-xs font-normal text-on-surface-variant">lớp &amp; ca 1-1</span></p>
           </div>
         </a>
 
-        <!-- Metric 2: Khóa học video đã mua -->
-        <a th:href="@{/student/khoa-hoc}" class="bg-surface-card p-5 rounded-xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 hover:border-primary transition-all group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-medium group-hover:text-primary transition-colors">Khóa học video đã ghi danh</span>
-            <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[22px]">play_lesson</span>
-            </div>
+        <a th:href="@{/student/khoa-hoc}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex items-center gap-4 hover:border-primary/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent-navy-subtle text-secondary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">play_circle</span>
           </div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${soKhoaHocDangHoc ?: 0}">0</span>
-            <span class="text-xs text-on-surface-variant font-medium">khóa học video</span>
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Khóa học video đã ghi danh</p>
+            <p class="text-2xl font-bold text-on-surface mt-0.5"><span th:text="${soKhoaHocDangHoc ?: 0}">0</span> <span class="text-xs font-normal text-on-surface-variant">khóa học</span></p>
           </div>
         </a>
 
-        <!-- Metric 3: Khóa học yêu thích -->
-        <a th:href="@{/student/yeu-thich}" class="bg-surface-card p-5 rounded-xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 hover:border-primary transition-all group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-medium group-hover:text-primary transition-colors">Mục quan tâm đã lưu</span>
-            <div class="w-10 h-10 rounded-xl bg-error-container/20 text-error flex items-center justify-center">
-              <span class="material-symbols-outlined text-[22px]">favorite</span>
-            </div>
+        <a th:href="@{/student/yeu-thich}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex items-center gap-4 hover:border-primary/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">favorite</span>
           </div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${soYeuThich ?: 0}">0</span>
-            <span class="text-xs text-on-surface-variant font-medium">mục theo dõi</span>
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Mục quan tâm đã lưu</p>
+            <p class="text-2xl font-bold text-on-surface mt-0.5"><span th:text="${soYeuThich ?: 0}">0</span> <span class="text-xs font-normal text-on-surface-variant">mục theo dõi</span></p>
           </div>
         </a>
 
-        <!-- Metric 4: Gia sư đồng hành -->
-        <a th:href="@{/student/gia-su}" class="bg-surface-card p-5 rounded-xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 hover:border-primary transition-all group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-medium group-hover:text-primary transition-colors">Gia sư đồng hành</span>
-            <div class="w-10 h-10 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center">
-              <span class="material-symbols-outlined text-[22px]">supervised_user_circle</span>
-            </div>
+        <a th:href="@{/student/gia-su}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex items-center gap-4 hover:border-primary/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">school</span>
           </div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${#lists.size(danhSachDangKy) + #lists.size(danhSachCaHoc1k1)}">0</span>
-            <span class="text-xs text-on-surface-variant font-medium">thầy cô phụ trách</span>
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Gia sư đồng hành</p>
+            <p class="text-2xl font-bold text-on-surface mt-0.5"><span th:text="${#lists.size(danhSachDangKy) + #lists.size(danhSachCaHoc1k1)}">0</span> <span class="text-xs font-normal text-on-surface-variant">thầy cô</span></p>
           </div>
         </a>
       </section>
 
-      <!-- 3. Alert: Lớp học trực tuyến của bạn / Chào mừng -->
-      <section th:if="${!#lists.isEmpty(danhSachDangKy)}" class="bg-gradient-to-r from-primary/10 via-surface-card to-accent-cyan-subtle/30 border-2 border-primary-container/30 p-5 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
-        <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-md">
-            <span class="material-symbols-outlined text-[26px]">laptop_chromebook</span>
+      <!-- 3. Lớp học trực tuyến của bạn -->
+      <section th:if="${!#lists.isEmpty(danhSachDangKy)}" class="bg-surface-card border border-primary/25 p-5 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]">laptop_chromebook</span>
           </div>
           <div class="flex flex-col gap-1">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-full bg-primary text-white text-[11px] font-bold uppercase tracking-wider">Lớp Đang Học</span>
-              <span class="text-xs font-bold text-primary" th:text="${danhSachDangKy[0].lopHoc.lichHocTrongTuan ?: 'Lịch học linh hoạt'}">19:30 - 21:00</span>
+              <span class="px-2 py-0.5 rounded bg-accent-cyan-subtle text-primary text-xs font-medium">Lớp đang học</span>
+              <span class="text-xs font-medium text-on-surface-variant" th:text="${danhSachDangKy[0].lopHoc.lichHocTrongTuan ?: 'Lịch học linh hoạt'}">19:30 - 21:00</span>
             </div>
-            <h2 class="text-base font-bold text-on-surface" th:text="${danhSachDangKy[0].lopHoc.tieuDeLop}">Tên lớp học</h2>
-            <p class="text-xs text-on-surface-variant flex items-center gap-3">
-              <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">person</span> Gia sư: <span th:text="${danhSachDangKy[0].lopHoc.giangVien != null && danhSachDangKy[0].lopHoc.giangVien.nguoiDung != null ? danhSachDangKy[0].lopHoc.giangVien.nguoiDung.hoTen : 'Thầy/Cô'}"></span></span>
-              <span>•</span>
-              <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">meeting_room</span> Google Meet / Trực tuyến</span>
+            <h2 class="text-base font-semibold text-on-surface" th:text="${danhSachDangKy[0].lopHoc.tieuDeLop}">Tên lớp học</h2>
+            <p class="text-xs text-on-surface-variant flex items-center gap-2">
+              <span>Gia sư: <span th:text="${danhSachDangKy[0].lopHoc.giangVien != null && danhSachDangKy[0].lopHoc.giangVien.nguoiDung != null ? danhSachDangKy[0].lopHoc.giangVien.nguoiDung.hoTen : 'Thầy/Cô'}"></span></span>
+              <span>·</span>
+              <span>Google Meet / Trực tuyến</span>
             </p>
           </div>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <a th:href="${danhSachDangKy[0].lopHoc.linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container shadow-md transition-all">
-            <span class="material-symbols-outlined text-[18px]">videocam</span>
-            <span>Vào Học Ngay</span>
+          <a th:href="${danhSachDangKy[0].lopHoc.linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary-container transition-colors">
+            <span class="material-symbols-outlined text-[16px]">videocam</span>
+            <span>Vào phòng học</span>
           </a>
         </div>
       </section>
 
-      <section th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="bg-surface-card border border-dashed border-surface-container p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div class="flex items-center gap-4 text-center sm:text-left">
-          <div class="w-12 h-12 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[26px]">school</span>
-          </div>
+      <section th:if="${#lists.isEmpty(danhSachDangKy) and #lists.isEmpty(danhSachCaHoc1k1)}" class="bg-surface-card border border-outline-variant p-5 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 text-center sm:text-left">
           <div>
-            <h2 class="text-base font-bold text-on-surface">Chào mừng bạn đến với StudyWithMe!</h2>
-            <p class="text-xs text-on-surface-variant">Bạn chưa tham gia lớp học nào. Khám phá đội ngũ gia sư giỏi và các lớp học 1-kèm-1 ngay bây giờ.</p>
+            <h2 class="text-sm font-semibold text-on-surface">Chưa có lớp học nào đang tham gia</h2>
+            <p class="text-xs text-on-surface-variant mt-0.5">Tìm gia sư phù hợp theo môn học để đặt ca 1-kèm-1 hoặc đăng ký lớp trực tuyến.</p>
           </div>
         </div>
-        <a th:href="@{/#tim-gia-su}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container shadow-sm transition-all shrink-0">
-          <span class="material-symbols-outlined text-[18px]">person_search</span>
-          <span>Khám Phá Gia Sư</span>
+        <a th:href="@{/#tim-gia-su}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary-container transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[16px]">person_search</span>
+          <span>Tìm gia sư</span>
         </a>
       </section>
 

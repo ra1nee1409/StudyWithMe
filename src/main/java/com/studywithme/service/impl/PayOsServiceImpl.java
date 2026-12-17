@@ -12,6 +12,7 @@ import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.PayOsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.payos.PayOS;
@@ -159,6 +160,7 @@ public class PayOsServiceImpl implements PayOsService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public boolean kichHoatDonHang(Long orderCode, String maGiaoDich, Long soTien) {
         if (orderCode == null) {
             log.warn("Không thể kích hoạt đơn hàng với orderCode null");

@@ -3,80 +3,68 @@
 
 <body>
   <!-- ==================== SECTION 4: WHY STUDYWITHME ==================== -->
-  <section th:fragment="why-us-section" class="py-14 sm:py-16 bg-surface-canvas border-t border-surface-container/70 relative">
+  <section th:fragment="why-us-section" class="py-14 sm:py-16 bg-surface-canvas border-t border-outline-variant relative">
     <div class="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8">
-      <div class="text-center max-w-3xl mx-auto mb-11">
-        <div
-          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-cyan-subtle text-primary font-label-sm text-label-sm uppercase tracking-wider mb-3">
-          <span class="material-symbols-outlined text-[15px]">verified</span>
-          <span>Đặc Điểm Nổi Bật</span>
-        </div>
-        <h2 class="font-headline-lg text-headline-lg-mobile sm:text-headline-lg text-on-surface font-extrabold tracking-tight mb-3 text-balance">
-          Tại Sao Nên Lựa Chọn StudyWithMe?
+      <div class="max-w-2xl mb-10">
+        <p class="text-xs font-medium text-primary mb-1.5">Phương thức vận hành</p>
+        <h2 class="font-headline-lg text-headline-lg-mobile sm:text-headline-lg text-on-surface font-semibold mb-2 text-balance">
+          Học 1-kèm-1 có lộ trình rõ ràng
         </h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed text-balance">
-          Nền tảng kết nối gia sư với trải nghiệm học tập hiện đại, giúp phụ huynh và học sinh dễ dàng tìm kiếm người
-          dạy phù hợp và theo dõi tiến độ học tập.
+        <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+          Phụ huynh và học sinh chủ động tìm gia sư phù hợp, đặt lịch theo ca và theo dõi kết quả học tập sau từng buổi.
         </p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div
-          class="bg-surface-container-lowest rounded-2xl p-6 swm-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 border border-surface-container/90">
-          <div class="flex items-start justify-between mb-5">
-            <div class="w-12 h-12 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[26px]">draw</span>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-surface-card rounded-xl p-6 border border-outline-variant">
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-10 h-10 rounded-lg bg-surface-container-low text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">draw</span>
             </div>
-            <span class="font-label-sm text-label-sm text-outline/60 tabular-nums">01</span>
+            <span class="font-label-sm text-label-sm text-outline tabular-nums">01</span>
           </div>
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mb-2 leading-snug">Lớp Học Bảng Số Tương Tác 1-1</h3>
+          <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold mb-2 leading-snug">Lớp học tương tác 1-1</h3>
           <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-            Gia sư và học sinh cùng tương tác, giải bài tập trực tiếp qua phòng học trực tuyến thời gian thực.
+            Gia sư và học sinh trao đổi, giải bài tập trực tiếp qua phòng học trực tuyến thời gian thực.
           </p>
         </div>
 
-        <div
-          class="bg-surface-container-lowest rounded-2xl p-6 swm-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 border border-surface-container/90">
-          <div class="flex items-start justify-between mb-5">
-            <div
-              class="w-12 h-12 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center">
-              <span class="material-symbols-outlined text-[26px]">route</span>
+        <div class="bg-surface-card rounded-xl p-6 border border-outline-variant">
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-10 h-10 rounded-lg bg-surface-container-low text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">route</span>
             </div>
-            <span class="font-label-sm text-label-sm text-outline/60 tabular-nums">02</span>
+            <span class="font-label-sm text-label-sm text-outline tabular-nums">02</span>
           </div>
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mb-2 leading-snug">Lộ Trình Cá Nhân Hóa Chuẩn Xác</h3>
+          <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold mb-2 leading-snug">Lộ trình cá nhân hóa</h3>
           <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-            Đánh giá năng lực ban đầu phát hiện chính xác lỗ hổng kiến thức. Kế hoạch học tập thiết kế riêng biệt theo
-            mục tiêu từng em.
+            Đánh giá năng lực đầu vào để xác định lỗ hổng kiến thức và xây dựng kế hoạch ôn tập riêng.
           </p>
         </div>
 
-        <div
-          class="bg-surface-container-lowest rounded-2xl p-6 swm-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 border border-surface-container/90">
-          <div class="flex items-start justify-between mb-5">
-            <div class="w-12 h-12 rounded-xl bg-accent-navy-subtle text-secondary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[26px]">monitoring</span>
+        <div class="bg-surface-card rounded-xl p-6 border border-outline-variant">
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-10 h-10 rounded-lg bg-surface-container-low text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">monitoring</span>
             </div>
-            <span class="font-label-sm text-label-sm text-outline/60 tabular-nums">03</span>
+            <span class="font-label-sm text-label-sm text-outline tabular-nums">03</span>
           </div>
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mb-2 leading-snug">Theo Dõi Tiến Độ Học Tập</h3>
+          <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold mb-2 leading-snug">Theo dõi tiến độ học tập</h3>
           <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-            Cập nhật chi tiết buổi học, nội dung kiến thức đã học và đánh giá định kỳ của gia sư sau mỗi buổi học.
+            Ghi nhận nội dung đã học và nhận xét của gia sư sau mỗi buổi để phụ huynh nắm bắt kịp thời.
           </p>
         </div>
 
-        <div
-          class="bg-surface-container-lowest rounded-2xl p-6 swm-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 border border-surface-container/90">
-          <div class="flex items-start justify-between mb-5">
-            <div
-              class="w-12 h-12 rounded-xl bg-emerald-50 text-status-success flex items-center justify-center">
-              <span class="material-symbols-outlined text-[26px]">event_available</span>
+        <div class="bg-surface-card rounded-xl p-6 border border-outline-variant">
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-10 h-10 rounded-lg bg-surface-container-low text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">event_available</span>
             </div>
-            <span class="font-label-sm text-label-sm text-outline/60 tabular-nums">04</span>
+            <span class="font-label-sm text-label-sm text-outline tabular-nums">04</span>
           </div>
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mb-2 leading-snug">Chủ Động Quản Lý Lịch Học</h3>
+          <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold mb-2 leading-snug">Chủ động quản lý lịch học</h3>
           <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-            Dễ dàng sắp xếp thời gian biểu linh hoạt, chủ động đề xuất lịch học phù hợp với cả người dạy và người học.
+            Chọn khung giờ rảnh của gia sư hoặc đề xuất ca học mới trực tiếp trong khung chat.
           </p>
         </div>
       </div>

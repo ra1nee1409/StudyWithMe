@@ -11,6 +11,7 @@ import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.service.AdminKhoaHocService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ public class AdminKhoaHocServiceImpl implements AdminKhoaHocService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public KhoaHocKiemDuyetResponse pheDuyetKhoaHoc(Long id) {
         KhoaHoc kh = khoaHocRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học với ID: " + id));
@@ -60,6 +62,7 @@ public class AdminKhoaHocServiceImpl implements AdminKhoaHocService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public KhoaHocKiemDuyetResponse tuChoiKhoaHoc(Long id, String lyDo) {
         KhoaHoc kh = khoaHocRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học với ID: " + id));

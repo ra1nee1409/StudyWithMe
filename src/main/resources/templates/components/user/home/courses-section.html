@@ -7,19 +7,14 @@
     <div class="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8">
 
       <!-- Section Header -->
-      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-9">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8">
         <div>
-          <div
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-cyan-subtle text-primary font-label-sm text-label-sm uppercase tracking-wider mb-2.5">
-            <span class="material-symbols-outlined text-[15px]">local_fire_department</span>
-            <span>Khóa Học Bản Quyền Hot Nhất</span>
-          </div>
-          <h2 class="font-headline-lg text-headline-lg-mobile sm:text-headline-lg text-on-surface font-extrabold tracking-tight text-balance">
-            Khóa Học Video Bán Chạy Nhất Tuần Này
+          <p class="text-xs font-medium text-primary mb-1.5">Thư viện khóa học video</p>
+          <h2 class="font-headline-lg text-headline-lg-mobile sm:text-headline-lg text-on-surface font-semibold text-balance">
+            Khóa học video nổi bật
           </h2>
           <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mt-1.5 leading-relaxed">
-            Học tập chủ động mọi lúc mọi nơi cùng giáo trình chuẩn mực, hỗ trợ giải đáp bài tập 1-1 và có sẵn video học
-            thử miễn phí.
+            Học chủ động cùng giáo trình chuẩn mực, hỗ trợ giải đáp bài tập 1-1 và có sẵn video học thử.
           </p>
         </div>
 
@@ -27,23 +22,23 @@
         <div class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none shrink-0"
           id="course-filter-bar" role="group" aria-label="Lọc khóa học theo cấp học">
           <button type="button" onclick="locKhoaHoc('all', this)" aria-pressed="true"
-            class="course-filter-btn px-4 py-2 rounded-full text-xs font-bold transition-all duration-150 cursor-pointer border bg-primary text-on-primary border-primary shadow-2xs shrink-0">
-            Tất Cả
+            class="course-filter-btn px-3.5 py-2 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer border bg-primary text-on-primary border-primary shrink-0">
+            Tất cả
           </button>
           <button type="button" onclick="locKhoaHoc('CAP_3', this)" aria-pressed="false"
-            class="course-filter-btn px-4 py-2 rounded-full text-xs font-medium text-on-surface-variant bg-surface-canvas border border-surface-container hover:border-primary/40 hover:text-primary transition-all duration-150 cursor-pointer shrink-0">
+            class="course-filter-btn px-3.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant hover:border-primary/40 hover:text-primary transition-colors duration-150 cursor-pointer shrink-0">
             Lớp 10 - 12 (THPT)
           </button>
           <button type="button" onclick="locKhoaHoc('CAP_2', this)" aria-pressed="false"
-            class="course-filter-btn px-4 py-2 rounded-full text-xs font-medium text-on-surface-variant bg-surface-canvas border border-surface-container hover:border-primary/40 hover:text-primary transition-all duration-150 cursor-pointer shrink-0">
+            class="course-filter-btn px-3.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant hover:border-primary/40 hover:text-primary transition-colors duration-150 cursor-pointer shrink-0">
             Lớp 6 - 9 (THCS)
           </button>
           <button type="button" onclick="locKhoaHoc('CAP_1', this)" aria-pressed="false"
-            class="course-filter-btn px-4 py-2 rounded-full text-xs font-medium text-on-surface-variant bg-surface-canvas border border-surface-container hover:border-primary/40 hover:text-primary transition-all duration-150 cursor-pointer shrink-0">
-            Tiểu Học (Lớp 1 - 5)
+            class="course-filter-btn px-3.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant hover:border-primary/40 hover:text-primary transition-colors duration-150 cursor-pointer shrink-0">
+            Tiểu học (Lớp 1 - 5)
           </button>
           <button type="button" onclick="locKhoaHoc('IELTS,TOEIC', this)" aria-pressed="false"
-            class="course-filter-btn px-4 py-2 rounded-full text-xs font-medium text-on-surface-variant bg-surface-canvas border border-surface-container hover:border-primary/40 hover:text-primary transition-all duration-150 cursor-pointer shrink-0">
+            class="course-filter-btn px-3.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant hover:border-primary/40 hover:text-primary transition-colors duration-150 cursor-pointer shrink-0">
             IELTS &amp; TOEIC
           </button>
         </div>
@@ -55,28 +50,28 @@
 
         <!-- Individual Course Card -->
         <article th:each="course : ${featuredCourses}" th:attr="data-category=${course.thePhanLoai}"
-          class="course-card group bg-surface-container-lowest rounded-2xl p-4 swm-card border border-surface-container/90 hover:border-primary/30 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5">
+          class="course-card group bg-surface-card rounded-xl p-4 swm-card flex flex-col justify-between">
 
           <div>
             <!-- Clickable Thumbnail Box -->
             <a th:href="@{'/khoa-hoc/' + ${course.duongDanSlug ?: course.id}}"
-              class="block relative w-full aspect-video rounded-xl overflow-hidden mb-3.5 bg-surface-container-low">
+              class="block relative w-full aspect-video rounded-lg overflow-hidden mb-3.5 bg-surface-container-low">
               <img
-                th:src="${course.anhDaiDienKhoaHoc ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}"
+                th:src="${!#strings.isEmpty(#strings.trim(course.anhDaiDienKhoaHoc ?: '')) ? course.anhDaiDienKhoaHoc : 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&amp;auto=format&amp;fit=crop&amp;q=80'}"
                 th:alt="${course.tieuDe}" loading="lazy" decoding="async"
-                class="w-full h-full object-cover transform transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+                class="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]" />
 
               <!-- Badge Cấp / Chứng chỉ (Top Left) -->
               <span
-                class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold backdrop-blur-md border border-black/5 shadow-2xs"
-                th:classappend="${course.thePhanLoai == 'IELTS' or course.thePhanLoai == 'TOEIC'} ? 'bg-accent-coral-subtle/95 text-tertiary' : 'bg-white/95 text-primary'"
-                th:text="${course.thePhanLoai == 'CAP_3' ? 'THPT' : (course.thePhanLoai == 'CAP_2' ? 'THCS' : (course.thePhanLoai == 'CAP_1' ? 'Tiểu Học' : course.thePhanLoai))}">
+                class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-medium border border-black/10"
+                th:classappend="${course.thePhanLoai == 'IELTS' or course.thePhanLoai == 'TOEIC'} ? 'bg-accent-coral-subtle text-tertiary' : 'bg-white text-on-surface'"
+                th:text="${course.thePhanLoai == 'CAP_3' ? 'THPT' : (course.thePhanLoai == 'CAP_2' ? 'THCS' : (course.thePhanLoai == 'CAP_1' ? 'Tiểu học' : course.thePhanLoai))}">
                 THPT
               </span>
 
               <!-- Badge Giảm giá (Top Right) -->
               <span th:if="${course.giaGoc != null and course.giaGoc.compareTo(T(java.math.BigDecimal).ZERO) > 0 and course.giaKhuyenMai != null and course.giaKhuyenMai.compareTo(course.giaGoc) < 0}"
-                class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-tertiary-container text-white text-[11px] font-extrabold tabular-nums shadow-2xs">
+                class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-on-surface text-white text-[11px] font-medium tabular-nums">
                 -<span
                   th:text="${#numbers.formatDecimal((1 - (course.giaKhuyenMai / course.giaGoc)) * 100, 0, 'NONE', 0, 'NONE')}">30</span>%
               </span>
@@ -151,8 +146,8 @@
                   1.500.000 đ
                 </span>
                 <span th:with="finalPrice=${course.giaKhuyenMai ?: course.giaGoc}"
-                  class="text-base font-extrabold tracking-tight"
-                  th:classappend="${finalPrice == null or finalPrice.compareTo(T(java.math.BigDecimal).ZERO) == 0} ? 'text-status-success' : 'text-tertiary-container'"
+                  class="text-base font-semibold tabular-nums"
+                  th:classappend="${finalPrice == null or finalPrice.compareTo(T(java.math.BigDecimal).ZERO) == 0} ? 'text-status-success' : 'text-on-surface'"
                   th:text="${finalPrice == null or finalPrice.compareTo(T(java.math.BigDecimal).ZERO) == 0} ? 'Miễn phí' : ${#numbers.formatDecimal(finalPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">
                   899.000 đ
                 </span>
@@ -160,9 +155,9 @@
 
               <!-- CTA Button -->
               <a th:href="@{'/khoa-hoc/' + ${course.duongDanSlug ?: course.id}}"
-                class="group/btn px-3.5 py-2 rounded-xl bg-accent-cyan-subtle hover:bg-primary hover:text-white text-primary text-xs font-bold transition-all duration-150 active:scale-[0.97] flex items-center gap-1 cursor-pointer shrink-0">
-                <span>Xem Khóa</span>
-                <span class="material-symbols-outlined text-[14px] transition-transform duration-150 group-hover/btn:translate-x-0.5">arrow_forward</span>
+                class="px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant hover:bg-primary hover:text-white hover:border-primary text-primary text-xs font-medium transition-colors duration-150 flex items-center gap-1 cursor-pointer shrink-0">
+                <span>Xem khóa</span>
+                <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
               </a>
             </div>
           </div>

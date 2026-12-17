@@ -28,25 +28,25 @@
 
       <!-- Course Header Hero -->
       <div
-        class="bg-gradient-to-r from-surface-container-highest via-surface-container-low to-surface-container-lowest rounded-3xl p-6 sm:p-10 border border-surface-container mb-10 shadow-sm">
+        class="bg-surface-card rounded-2xl p-6 sm:p-8 border border-outline-variant mb-8 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
 
           <div class="lg:col-span-2 space-y-4">
             <!-- Badges -->
             <div class="flex flex-wrap items-center gap-2">
               <span th:if="${course.thePhanLoai != null}"
-                class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-primary text-white shadow-xs"
+                class="px-2.5 py-1 rounded-md text-xs font-medium bg-primary text-white"
                 th:text="${course.thePhanLoai}">THPT</span>
               <span th:if="${course.danhMuc != null}"
-                class="px-3 py-1 rounded-full text-xs font-bold bg-surface-container text-on-surface"
+                class="px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant"
                 th:text="${course.danhMuc.tenDanhMuc}">Toán học</span>
-              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-accent-cyan-subtle text-primary">
-                Cập nhật mới 2026
+              <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-accent-cyan-subtle text-primary">
+                Cập nhật 2026
               </span>
             </div>
 
             <!-- Course Title -->
-            <h1 class="text-2xl sm:text-4xl font-extrabold text-on-surface tracking-tight leading-tight"
+            <h1 class="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight leading-tight"
               th:text="${course.tieuDe}">
               Tiêu đề khóa học
             </h1>
@@ -174,7 +174,7 @@
                 <!-- Chapter Header -->
                 <div
                   class="p-4 sm:p-5 bg-surface-container-low flex items-center justify-between font-bold text-sm text-on-surface">
-                  <span th:text="'Chương ' + (${cIndex.index} + 1) + ': ' + ${chuong.tenChuong}">
+                  <span th:text="${#strings.isEmpty(#strings.trim(chuong.tenChuong ?: '')) ? 'Chương ' + (cIndex.index + 1) : (#strings.startsWith(#strings.toLowerCase(#strings.trim(chuong.tenChuong)), 'chương ') ? #strings.trim(chuong.tenChuong) : 'Chương ' + (cIndex.index + 1) + ': ' + #strings.trim(chuong.tenChuong))}">
                     Chương 1
                   </span>
                   <span class="text-xs font-normal text-on-surface-variant"
@@ -225,7 +225,7 @@
         </div>
 
         <!-- ==================== RIGHT COLUMN: STICKY PRICING CARD ==================== -->
-        <aside class="lg:col-span-1 sticky top-28">
+        <aside class="lg:col-span-1 lg:sticky lg:top-28">
           <div
             class="bg-surface-container-lowest border border-surface-container rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
 

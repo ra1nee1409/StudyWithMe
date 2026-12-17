@@ -4,7 +4,9 @@ import com.studywithme.chat.mongo.TinNhanMongo;
 import com.studywithme.dto.response.DanhMucResponse;
 import com.studywithme.repository.DangKyLopHocRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
+import com.studywithme.service.BannerService;
 import com.studywithme.service.DanhMucService;
+import com.studywithme.service.KhoaHocService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,12 @@ public class OptimizationVerificationTest {
 
     @Autowired
     private DanhMucService danhMucService;
+
+    @Autowired
+    private BannerService bannerService;
+
+    @Autowired
+    private KhoaHocService khoaHocService;
 
     @Autowired
     private DangKyLopHocRepository dangKyLopHocRepository;
@@ -59,6 +67,38 @@ public class OptimizationVerificationTest {
         // Lần gọi 2: Trả về từ cache
         List<DanhMucResponse> secondCall = danhMucService.layCayDanhMuc();
         assertEquals(firstCall.size(), secondCall.size());
+
+        var banners = bannerService.layBannerDangKichHoat();
+        assertNotNull(banners);
+        Cache bannerCache = cacheManager.getCache("bannersKichHoat");
+        assertNotNull(bannerCache, "Cache 'bannersKichHoat' phải tồn tại");
+        assertNotNull(bannerCache.get(org.springframework.cache.interceptor.SimpleKey.EMPTY));
+
+        var topCourses = khoaHocService.layTop8KhoaHocNoiBat();
+        assertNotNull(topCourses);
+        Cache topCoursesCache = cacheManager.getCache("top8KhoaHocNoiBat");
+        assertNotNull(topCoursesCache, "Cache 'top8KhoaHocNoiBat' phải tồn tại");
+        assertNotNull(topCoursesCache.get(org.springframework.cache.interceptor.SimpleKey.EMPTY));
+    }
+
+    @Test
+    @DisplayName("Tối ưu Caching: CacheEvict tự động xóa cache banner khi thêm/xóa banner mới")
+    void testBannerCacheEviction() {
+        bannerService.layBannerDangKichHoat();
+        var req = com.studywithme.dto.request.BannerRequest.builder()
+                .tieuDe("Cache Test Banner")
+                .linkAnhBanner("https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800")
+                .linkChuyenHuong("/khoa-hoc")
+                .thuTuHienThi(99)
+                .kichHoat(true)
+                .build();
+        var created = bannerService.themBanner(req, null);
+        assertTrue(bannerService.layBannerDangKichHoat().stream()
+                .anyMatch(b -> created.getId().equals(b.getId())));
+
+        bannerService.xoaBanner(created.getId());
+        assertFalse(bannerService.layBannerDangKichHoat().stream()
+                .anyMatch(b -> created.getId().equals(b.getId())));
     }
 
     @Autowired

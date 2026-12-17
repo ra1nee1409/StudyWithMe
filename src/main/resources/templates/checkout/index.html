@@ -70,17 +70,17 @@
 
               <!-- Logged In User Preview -->
               <div th:if="${isLoggedIn}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                <div class="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container">
-                  <span class="text-[11px] text-on-surface-variant block uppercase font-semibold">Họ và tên</span>
-                  <span class="font-bold text-sm text-on-surface truncate block" th:text="${currentUser.hoTen ?: 'Học viên StudyWithMe'}">Nguyễn Văn A</span>
+                <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                  <span class="text-xs text-on-surface-variant block font-medium mb-0.5">Họ và tên</span>
+                  <span class="font-semibold text-sm text-on-surface truncate block" th:text="${currentUser.hoTen ?: 'Học viên StudyWithMe'}">Nguyễn Văn A</span>
                 </div>
-                <div class="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container">
-                  <span class="text-[11px] text-on-surface-variant block uppercase font-semibold">Địa chỉ Email</span>
-                  <span class="font-bold text-sm text-on-surface truncate block" th:text="${currentUser.email}">student@studywithme.vn</span>
+                <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                  <span class="text-xs text-on-surface-variant block font-medium mb-0.5">Địa chỉ email</span>
+                  <span class="font-semibold text-sm text-on-surface truncate block" th:text="${currentUser.email}">student@studywithme.vn</span>
                 </div>
-                <div class="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container">
-                  <span class="text-[11px] text-on-surface-variant block uppercase font-semibold">Số điện thoại</span>
-                  <span class="font-bold text-sm text-on-surface truncate block" th:text="${currentUser.soDienThoai ?: 'Chưa cập nhật'}">0912345678</span>
+                <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                  <span class="text-xs text-on-surface-variant block font-medium mb-0.5">Số điện thoại</span>
+                  <span class="font-semibold text-sm text-on-surface truncate block tabular-nums" th:text="${currentUser.soDienThoai ?: 'Chưa cập nhật'}">0912345678</span>
                 </div>
               </div>
 

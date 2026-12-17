@@ -40,23 +40,20 @@
       <!-- KPI Wallet Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <!-- Số dư khả dụng -->
-        <div class="bg-gradient-to-br from-tertiary-container to-tertiary p-6 rounded-2xl text-white shadow-md flex flex-col justify-between gap-4 relative overflow-hidden group">
-          <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-white/10 rounded-full blur-xl group-hover:scale-125 transition-transform duration-500"></div>
-          <div class="flex items-center justify-between relative z-10">
-            <span class="text-xs font-medium text-white/80">Số Dư Ví Khả Dụng</span>
-            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-              <span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
-            </div>
+        <div class="bg-gradient-to-br from-tertiary-container to-tertiary p-6 rounded-xl text-white border border-outline-variant flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-white/85">Số dư ví khả dụng</span>
+            <span class="material-symbols-outlined text-[20px] text-white/85">account_balance_wallet</span>
           </div>
-          <div class="relative z-10">
-            <span class="text-3xl font-extrabold tracking-tight" th:text="${soDuViFormat}">0</span>
-            <span class="text-sm font-semibold ml-1">VNĐ</span>
+          <div class="tabular-nums">
+            <span class="text-3xl font-semibold tracking-tight" th:text="${soDuViFormat}">0</span>
+            <span class="text-sm font-medium ml-1 text-white/90">VNĐ</span>
           </div>
           <button type="button"
                   onclick="openWithdrawModal()"
-                  class="w-full py-2.5 bg-white text-tertiary-container hover:bg-surface-container-lowest text-xs font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer relative z-10">
+                  class="w-full py-2.5 bg-white text-tertiary-container hover:bg-surface-container-low text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
             <span class="material-symbols-outlined text-[16px]">arrow_outward</span>
-            <span>Rút Tiền Về Ngân Hàng</span>
+            <span>Rút tiền về ngân hàng</span>
           </button>
         </div>
 

@@ -12,6 +12,8 @@ import com.studywithme.repository.*;
 import com.studywithme.service.AdminTaiChinhService;
 import com.studywithme.service.AdminThongKeService;
 import com.studywithme.service.DanhMucService;
+import com.studywithme.service.KhoaHocService;
+import org.springframework.data.domain.PageRequest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -53,6 +55,7 @@ public class PerformanceAndPaginationIntegrationTest {
     @Autowired private DanhMucService danhMucService;
     @Autowired private AdminThongKeService adminThongKeService;
     @Autowired private AdminTaiChinhService adminTaiChinhService;
+    @Autowired private KhoaHocService khoaHocService;
 
     @Autowired private DanhMucRepository danhMucRepository;
     @Autowired private NguoiDungRepository nguoiDungRepository;
@@ -180,6 +183,13 @@ public class PerformanceAndPaginationIntegrationTest {
             long cashQueries = stats.getPrepareStatementCount();
             assertNotNull(cashStats.getTongTienVao());
             assertTrue(cashQueries <= 6, "layThongKeDongTien phải dùng SQL aggregate, thực tế: " + cashQueries);
+
+            // F. locKhoaHoc: không ép tải chuong_hoc / bai_hoc khi chỉ lấy danh sách
+            stats.clear();
+            var coursePage = khoaHocService.locKhoaHoc(null, null, null, null, null, null, PageRequest.of(0, 12));
+            long courseListQueries = stats.getPrepareStatementCount();
+            assertNotNull(coursePage);
+            assertTrue(courseListQueries <= 2, "locKhoaHoc phải chạy <= 2 câu SQL (không load đề cương), thực tế: " + courseListQueries);
         } finally {
             stats.setStatisticsEnabled(prevEnabled);
         }

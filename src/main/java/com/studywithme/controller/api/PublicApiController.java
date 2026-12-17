@@ -103,7 +103,7 @@ public class PublicApiController {
         int safeSize = Math.min(Math.max(size, 1), 50);
         Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
         Page<KhoaHoc> ketQua = khoaHocService.locKhoaHoc(keyword, danhMucId, thePhanLoai, giaMin, giaMax, soSaoMin, pageable)
-                .map(this::sanitizePublicKhoaHoc);
+                .map(k -> sanitizePublicKhoaHoc(k, false));
         return ResponseEntity.ok(ApiResponse.success("Tìm kiếm khóa học thành công", ketQua));
     }
 
@@ -112,7 +112,7 @@ public class PublicApiController {
      */
     @GetMapping("/khoa-hoc/{slug}")
     public ResponseEntity<ApiResponse<KhoaHoc>> layChiTietKhoaHoc(@PathVariable String slug) {
-        KhoaHoc khoaHoc = sanitizePublicKhoaHoc(khoaHocService.layChiTietKhoaHocTheoSlug(slug));
+        KhoaHoc khoaHoc = sanitizePublicKhoaHoc(khoaHocService.layChiTietKhoaHocTheoSlug(slug), true);
         return ResponseEntity.ok(ApiResponse.success("Lấy chi tiết khóa học thành công", khoaHoc));
     }
 
@@ -190,15 +190,15 @@ public class PublicApiController {
     @GetMapping("/giang-vien/{id}/khoa-hoc")
     public ResponseEntity<ApiResponse<List<KhoaHoc>>> layKhoaHocCuaGiaSu(@PathVariable Long id) {
         List<KhoaHoc> khoaHoc = giaSuService.layKhoaHocCuaGiaSu(id).stream()
-                .map(this::sanitizePublicKhoaHoc)
+                .map(k -> sanitizePublicKhoaHoc(k, false))
                 .toList();
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách khóa học thành công", khoaHoc));
     }
 
-    // Clone shallow copy so non-preview paid video URLs are never leaked without mutating managed JPA entities
-    private KhoaHoc sanitizePublicKhoaHoc(KhoaHoc src) {
+    // Clone shallow copy so list endpoints skip outline loading and detail hides non-preview video URLs
+    private KhoaHoc sanitizePublicKhoaHoc(KhoaHoc src, boolean includeOutline) {
         if (src == null) return null;
-        List<ChuongHoc> safeChapters = src.getDanhSachChuongHoc() == null ? List.of() : src.getDanhSachChuongHoc().stream()
+        List<ChuongHoc> safeChapters = (!includeOutline || src.getDanhSachChuongHoc() == null) ? List.of() : src.getDanhSachChuongHoc().stream()
                 .map(ch -> ChuongHoc.builder()
                         .id(ch.getId())
                         .tieuDeChuong(ch.getTieuDeChuong())

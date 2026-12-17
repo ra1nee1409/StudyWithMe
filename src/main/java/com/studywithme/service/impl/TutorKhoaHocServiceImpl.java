@@ -22,6 +22,7 @@ import com.studywithme.service.FileStorageService;
 import com.studywithme.service.TutorKhoaHocService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -106,6 +107,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public KhoaHoc capNhatKhoaHoc(Long giangVienId, Long khoaHocId, CapNhatKhoaHocRequest request) {
         KhoaHoc kh = khoaHocRepository.findChiTietById(khoaHocId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học #" + khoaHocId));
@@ -139,6 +141,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public KhoaHoc guiKiemDuyet(Long giangVienId, Long khoaHocId) {
         KhoaHoc kh = khoaHocRepository.findChiTietById(khoaHocId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học #" + khoaHocId));
@@ -172,6 +175,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "top8KhoaHocNoiBat", allEntries = true)
     public void xoaKhoaHoc(Long giangVienId, Long khoaHocId) {
         KhoaHoc kh = khoaHocRepository.findById(khoaHocId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học #" + khoaHocId));

@@ -1,15 +1,15 @@
 package com.studywithme.controller.web;
 
+import com.studywithme.dto.response.DanhMucResponse;
 import com.studywithme.entity.BannerQuangCao;
-import com.studywithme.entity.DanhMuc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
-import com.studywithme.repository.DanhMucRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.service.BannerService;
+import com.studywithme.service.DanhMucService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,16 +20,16 @@ import java.util.List;
 public class HomeWebController {
 
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
-    private final DanhMucRepository danhMucRepository;
+    private final DanhMucService danhMucService;
     private final KhoaHocRepository khoaHocRepository;
     private final BannerService bannerService;
 
     public HomeWebController(HoSoGiangVienRepository hoSoGiangVienRepository,
-                             DanhMucRepository danhMucRepository,
+                             DanhMucService danhMucService,
                              KhoaHocRepository khoaHocRepository,
                              BannerService bannerService) {
         this.hoSoGiangVienRepository = hoSoGiangVienRepository;
-        this.danhMucRepository = danhMucRepository;
+        this.danhMucService = danhMucService;
         this.khoaHocRepository = khoaHocRepository;
         this.bannerService = bannerService;
     }
@@ -50,8 +50,8 @@ public class HomeWebController {
         List<HoSoGiangVien> tutors = hoSoGiangVienRepository.findTop4ByTrangThaiDuyetOrderByNgayTaoDesc(TrangThaiGiangVien.DA_DUYET);
         model.addAttribute("featuredTutors", tutors);
 
-        // 4. Cây Danh mục cấp học
-        List<DanhMuc> categories = danhMucRepository.findByDanhMucChaIsNullOrderByThuTuHienThiAsc();
+        // 4. Cây Danh mục cấp học (dùng chung cache với /api/public/danh-muc/noi-bat)
+        List<DanhMucResponse> categories = danhMucService.layCayDanhMuc();
         model.addAttribute("categories", categories);
 
         return "index";

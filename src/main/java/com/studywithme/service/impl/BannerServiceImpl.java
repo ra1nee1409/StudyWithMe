@@ -6,6 +6,8 @@ import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.BannerQuangCaoRepository;
 import com.studywithme.service.BannerService;
 import com.studywithme.service.FileStorageService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -33,6 +35,7 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable("bannersKichHoat")
     public List<BannerQuangCao> layBannerDangKichHoat() {
         return bannerQuangCaoRepository.findByKichHoatTrueOrderByThuTuHienThiAsc();
     }
@@ -46,6 +49,7 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "bannersKichHoat", allEntries = true)
     public BannerQuangCao themBanner(BannerRequest request, MultipartFile file) {
         if (request == null || !StringUtils.hasText(request.getTieuDe())) {
             throw new IllegalArgumentException("Tiêu đề banner không được để trống.");
@@ -71,6 +75,7 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "bannersKichHoat", allEntries = true)
     public BannerQuangCao capNhatBanner(Long id, BannerRequest request, MultipartFile file) {
         BannerQuangCao banner = layBannerTheoId(id);
 
@@ -105,6 +110,7 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "bannersKichHoat", allEntries = true)
     public BannerQuangCao doiTrangThaiKichHoat(Long id) {
         BannerQuangCao banner = layBannerTheoId(id);
         banner.setKichHoat(!Boolean.TRUE.equals(banner.getKichHoat()));
@@ -113,6 +119,7 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "bannersKichHoat", allEntries = true)
     public void xoaBanner(Long id) {
         BannerQuangCao banner = layBannerTheoId(id);
         String anhCu = banner.getLinkAnhBanner();

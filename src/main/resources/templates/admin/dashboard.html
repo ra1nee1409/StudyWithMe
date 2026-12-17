@@ -25,119 +25,104 @@
         <span class="text-sm font-semibold" th:text="${message}"></span>
       </div>
 
-      <!-- 1. Header Banner: Chào mừng & Trạng thái nền tảng -->
-      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-card p-6 rounded-2xl shadow-sm border border-surface-container/40">
+      <!-- 1. Header -->
+      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-card p-6 rounded-xl border border-outline-variant">
         <div class="flex flex-col gap-1">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-status-success/10 text-status-success text-xs font-semibold">
-              <span class="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse"></span>
-              Hệ thống vận hành bình thường
-            </span>
-            <span class="text-outline-variant">•</span>
-            <span class="text-xs text-on-surface-variant" id="live-clock">Đang tải thời gian...</span>
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <span>Vận hành hệ thống</span>
+            <span>·</span>
+            <span id="live-clock" class="tabular-nums">Đang tải thời gian...</span>
           </div>
-          <h1 class="text-2xl font-extrabold text-on-surface tracking-tight">
-            Bảng Điều Khiển Tổng Quan (Admin Dashboard)
+          <h1 class="text-2xl font-semibold text-on-surface tracking-tight">
+            Bảng điều khiển tổng quan
           </h1>
           <p class="text-xs text-on-surface-variant">
-            Theo dõi thời gian thực các chỉ số tài chính, người dùng, tiến độ khóa học và hồ sơ kiểm duyệt toàn hệ thống.
+            Theo dõi chỉ số tài chính, người dùng, ca học 1-1 và hồ sơ kiểm duyệt.
           </p>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <button onclick="taiLaiTatCaDuLieu()" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-bold text-on-surface transition-all cursor-pointer border border-surface-container/60 shadow-xs">
-            <span class="material-symbols-outlined text-[18px]">refresh</span>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button onclick="taiLaiTatCaDuLieu()" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-medium text-on-surface transition-colors cursor-pointer border border-outline-variant">
+            <span class="material-symbols-outlined text-[16px]">refresh</span>
             <span>Làm mới số liệu</span>
           </button>
-          <a th:href="@{/admin/banners}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold transition-all shadow-xs">
-            <span class="material-symbols-outlined text-[18px]">view_carousel</span>
-            <span>Quản lý Banner</span>
+          <a th:href="@{/admin/banners}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-medium transition-colors">
+            <span class="material-symbols-outlined text-[16px]">view_carousel</span>
+            <span>Quản lý banner</span>
           </a>
         </div>
       </section>
 
-      <!-- 2. BỐN THẺ KPI CỐT LÕI (TRÊN CÙNG) -->
-      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- 2. BỐN THẺ KPI CỐT LÕI -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
 
-        <!-- KPI 1: Tổng doanh thu (VNĐ) -->
-        <div class="bg-surface-card p-5 rounded-2xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 relative overflow-hidden group hover:border-primary-container transition-all">
+        <div class="bg-surface-card p-5 rounded-xl border border-outline-variant flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-semibold">Tổng doanh thu nền tảng</span>
-            <div class="w-11 h-11 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
-              <span class="material-symbols-outlined text-[24px]">payments</span>
+            <span class="text-xs text-on-surface-variant font-medium">Tổng doanh thu nền tảng</span>
+            <div class="w-10 h-10 rounded-xl bg-accent-cyan-subtle text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">payments</span>
             </div>
           </div>
           <div>
             <div class="flex items-baseline gap-1.5">
-              <span class="text-2xl xl:text-3xl font-black text-on-surface tracking-tight" id="kpi-doanh-thu"
+              <span class="text-2xl xl:text-3xl font-semibold text-on-surface tracking-tight" id="kpi-doanh-thu"
                     th:text="${#numbers.formatDecimal(tongDoanhThu ?: 0, 0, 'POINT', 0, 'COMMA')}">0</span>
-              <span class="text-xs font-bold text-primary">VNĐ</span>
+              <span class="text-xs font-medium text-primary">VNĐ</span>
             </div>
-            <p class="text-[11px] text-on-surface-variant mt-1 flex items-center gap-1">
-              <span class="material-symbols-outlined text-status-success text-[14px]">trending_up</span>
-              <span>Đơn hàng đã thanh toán thành công</span>
-            </p>
+            <p class="text-xs text-status-success mt-1">Đơn hàng đã thanh toán thành công</p>
           </div>
         </div>
 
-        <!-- KPI 2: Tổng người dùng -->
-        <a th:href="@{/admin/nguoi-dung}" class="bg-surface-card p-5 rounded-2xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 relative overflow-hidden group hover:border-secondary transition-all">
+        <a th:href="@{/admin/nguoi-dung}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex flex-col justify-between gap-3 hover:border-secondary/50 transition-colors">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-semibold group-hover:text-secondary transition-colors">Tổng tài khoản người dùng</span>
-            <div class="w-11 h-11 rounded-xl bg-accent-navy-subtle text-secondary flex items-center justify-center group-hover:scale-105 transition-transform">
-              <span class="material-symbols-outlined text-[24px]">group</span>
+            <span class="text-xs text-on-surface-variant font-medium">Tổng tài khoản người dùng</span>
+            <div class="w-10 h-10 rounded-xl bg-accent-navy-subtle text-secondary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">group</span>
             </div>
           </div>
           <div>
             <div class="flex items-baseline gap-2">
-              <span class="text-2xl xl:text-3xl font-black text-on-surface tracking-tight" id="kpi-nguoi-dung"
+              <span class="text-2xl xl:text-3xl font-semibold text-on-surface tracking-tight" id="kpi-nguoi-dung"
                     th:text="${tongNguoiDung ?: 0}">0</span>
-              <span class="text-xs text-on-surface-variant font-medium">thành viên</span>
+              <span class="text-xs text-on-surface-variant">thành viên</span>
             </div>
-            <p class="text-[11px] text-secondary mt-1 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">manage_accounts</span>
-              <span>Bao gồm Học viên, Giảng viên & Quản trị</span>
-            </p>
+            <p class="text-xs text-secondary mt-1">Học viên, Giảng viên &amp; Quản trị</p>
           </div>
         </a>
 
-        <!-- KPI 3: Tổng ca học & lớp kèm 1-1 -->
-        <a th:href="@{/admin/lop-hoc}" class="bg-surface-card p-5 rounded-2xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 relative overflow-hidden group hover:border-status-success transition-all">
+        <a th:href="@{/admin/lop-hoc}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex flex-col justify-between gap-3 hover:border-status-success/50 transition-colors">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-semibold group-hover:text-status-success transition-colors">Ca học 1-1 & Lớp học</span>
-            <div class="w-11 h-11 rounded-xl bg-accent-cyan-subtle text-status-success flex items-center justify-center group-hover:scale-105 transition-transform">
-              <span class="material-symbols-outlined text-[24px]">co_present</span>
+            <span class="text-xs text-on-surface-variant font-medium">Ca học 1-1 &amp; lớp học</span>
+            <div class="w-10 h-10 rounded-xl bg-accent-cyan-subtle text-status-success flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">co_present</span>
             </div>
           </div>
           <div>
             <div class="flex items-baseline gap-2">
-              <span class="text-2xl xl:text-3xl font-black text-on-surface tracking-tight" id="kpi-khoa-hoc"
+              <span class="text-2xl xl:text-3xl font-semibold text-on-surface tracking-tight" id="kpi-khoa-hoc"
                     th:text="${tongCaHoc1k1 ?: 0}">0</span>
-              <span class="text-xs text-on-surface-variant font-medium">ca học</span>
+              <span class="text-xs text-on-surface-variant">ca học</span>
             </div>
-            <p class="text-[11px] text-status-success mt-1 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">verified</span>
-              <span><strong th:text="${tongGiaSuDaDuyet ?: 0}">0</strong> gia sư đã duyệt quyền dạy</span>
+            <p class="text-xs text-status-success mt-1">
+              <span th:text="${tongGiaSuDaDuyet ?: 0}">0</span> gia sư đã duyệt quyền dạy
             </p>
           </div>
         </a>
 
-        <!-- KPI 4: Lệnh rút tiền / Hồ sơ giảng viên chờ duyệt -->
-        <a th:href="@{/admin/duyet-gia-su}" class="bg-surface-card p-5 rounded-2xl shadow-sm border border-surface-container/30 flex flex-col justify-between gap-3 relative overflow-hidden group hover:border-tertiary-container transition-all">
+        <a th:href="@{/admin/duyet-gia-su}" class="bg-surface-card p-5 rounded-xl border border-outline-variant flex flex-col justify-between gap-3 hover:border-tertiary-container/50 transition-colors">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-on-surface-variant font-semibold group-hover:text-tertiary transition-colors">Yêu cầu cần xử lý</span>
-            <div class="w-11 h-11 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center group-hover:scale-105 transition-transform">
-              <span class="material-symbols-outlined text-[24px]">pending_actions</span>
+            <span class="text-xs text-on-surface-variant font-medium">Yêu cầu cần xử lý</span>
+            <div class="w-10 h-10 rounded-xl bg-accent-coral-subtle text-tertiary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">pending_actions</span>
             </div>
           </div>
           <div>
             <div class="flex items-baseline gap-2">
-              <span class="text-2xl xl:text-3xl font-black text-tertiary tracking-tight" id="kpi-cho-duyet"
+              <span class="text-2xl xl:text-3xl font-semibold text-tertiary tracking-tight" id="kpi-cho-duyet"
                     th:text="${tongChoDuyet ?: 0}">0</span>
-              <span class="text-xs text-on-surface-variant font-medium">yêu cầu chờ</span>
+              <span class="text-xs text-on-surface-variant">yêu cầu chờ</span>
             </div>
-            <p class="text-[11px] text-tertiary mt-1 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">hourglass_top</span>
-              <span><strong th:text="${hoSoChoDuyet ?: 0}">0</strong> hồ sơ GV • <strong th:text="${lenhRutTienChoDuyet ?: 0}">0</strong> lệnh rút</span>
+            <p class="text-xs text-tertiary mt-1">
+              <span th:text="${hoSoChoDuyet ?: 0}">0</span> hồ sơ GV · <span th:text="${lenhRutTienChoDuyet ?: 0}">0</span> lệnh rút
             </p>
           </div>
         </a>
@@ -217,12 +202,9 @@
         <!-- BẢNG 1: TOP GIA SƯ KÈM 1-1 NỔI BẬT -->
         <div class="bg-surface-card rounded-2xl p-6 shadow-sm border border-surface-container/30 flex flex-col justify-between gap-4">
           <div>
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-surface-container/40">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-[22px]">workspace_premium</span>
-                <h2 class="text-base font-bold text-on-surface">Top Gia Sư Kèm 1-1 Nổi Bật</h2>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full bg-accent-cyan-subtle text-primary text-xs font-bold">Xếp theo học viên & ca dạy</span>
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-outline-variant">
+              <h2 class="text-base font-semibold text-on-surface">Top gia sư kèm 1-1</h2>
+              <span class="text-xs text-on-surface-variant">Theo học viên &amp; ca dạy</span>
             </div>
 
             <!-- Trường hợp chưa có gia sư -->
@@ -351,45 +333,45 @@
         <div th:if="${!#lists.isEmpty(caHocGanDay)}" class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead>
-              <tr class="border-b border-surface-container/60 text-on-surface-variant uppercase font-semibold text-[11px]">
+              <tr class="border-b border-outline-variant text-on-surface-variant font-medium text-xs">
                 <th class="py-3 px-3">Ca học / Môn học</th>
                 <th class="py-3 px-3">Gia sư phụ trách</th>
                 <th class="py-3 px-3">Lịch học trong tuần</th>
-                <th class="py-3 px-3 text-right">Học phí</th>
-                <th class="py-3 px-3 text-center">Học viên / Sĩ số</th>
-                <th class="py-3 px-3 text-center">Trạng thái</th>
+                <th class="py-3 px-3 text-right whitespace-nowrap">Học phí</th>
+                <th class="py-3 px-3 text-center whitespace-nowrap">Sĩ số</th>
+                <th class="py-3 px-3 text-center whitespace-nowrap">Trạng thái</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container/30">
+            <tbody class="divide-y divide-outline-variant">
               <tr th:each="ch : ${caHocGanDay}" class="hover:bg-surface-container-low/60 transition-colors">
                 <td class="py-3.5 px-3">
-                  <div class="font-bold text-on-surface" th:text="${ch.tieuDeLop}">Toán học lớp 12</div>
-                  <span class="inline-block px-2 py-0.5 mt-0.5 rounded-md bg-surface-container text-[10px] text-on-surface-variant font-medium" th:text="${ch.tenDanhMuc}">Toán học</span>
+                  <div class="font-medium text-on-surface" th:text="${ch.tieuDeLop}">Toán học lớp 12</div>
+                  <span class="inline-block px-2 py-0.5 mt-0.5 rounded bg-surface-container-low text-[11px] text-on-surface-variant" th:text="${ch.tenDanhMuc}">Toán học</span>
                 </td>
                 <td class="py-3.5 px-3">
-                  <div class="font-semibold text-on-surface" th:text="${ch.tenGiaSu}">Thầy Nguyễn Văn A</div>
+                  <div class="font-medium text-on-surface" th:text="${ch.tenGiaSu}">Thầy Nguyễn Văn A</div>
                   <div class="text-[11px] text-on-surface-variant" th:text="${ch.emailGiaSu}">gia_su@test.vn</div>
                 </td>
                 <td class="py-3.5 px-3">
-                  <span class="inline-flex items-center gap-1 text-[11px] text-on-surface-variant font-medium">
-                    <span class="material-symbols-outlined text-[14px] text-primary">schedule</span>
+                  <span class="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-on-surface-variant">schedule</span>
                     <span th:text="${ch.lichHocTrongTuan ?: 'Lịch linh hoạt'}">T2-T4 19:30</span>
                   </span>
                 </td>
-                <td class="py-3.5 px-3 text-right">
-                  <span class="font-bold text-primary" th:text="${#numbers.formatDecimal(ch.hocPhi ?: 0, 0, 'POINT', 0, 'COMMA')} + ' ₫'">150.000 ₫</span>
-                  <span class="block text-[10px] text-on-surface-variant">/ buổi</span>
+                <td class="py-3.5 px-3 text-right whitespace-nowrap tabular-nums">
+                  <span class="font-semibold text-on-surface" th:text="${#numbers.formatDecimal(ch.hocPhi ?: 0, 0, 'POINT', 0, 'COMMA')} + ' đ'">150.000 đ</span>
+                  <span class="text-[11px] text-on-surface-variant">/ buổi</span>
                 </td>
-                <td class="py-3.5 px-3 text-center">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold"
-                        th:classappend="${ch.soHocVienHienTai >= ch.siSoToiDa ? 'bg-status-success/10 text-status-success' : 'bg-surface-container text-on-surface-variant'}"
+                <td class="py-3.5 px-3 text-center whitespace-nowrap tabular-nums">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium"
+                        th:classappend="${ch.soHocVienHienTai >= ch.siSoToiDa ? 'bg-status-success/10 text-status-success' : 'bg-surface-container-low text-on-surface-variant'}"
                         th:text="${ch.soHocVienHienTai} + '/' + ${ch.siSoToiDa} + ' HV'">1/1 HV</span>
                 </td>
-                <td class="py-3.5 px-3 text-center">
-                  <span th:if="${ch.trangThai == 'DANG_MO_DANG_KY'}" class="px-2.5 py-0.5 rounded-full bg-status-success/10 text-status-success text-[11px] font-bold">Đang mở</span>
-                  <span th:if="${ch.trangThai == 'DA_DU_SI_SO'}" class="px-2.5 py-0.5 rounded-full bg-accent-navy-subtle text-secondary text-[11px] font-bold">Đã đủ HV</span>
-                  <span th:if="${ch.trangThai == 'DANG_DIEN_RA'}" class="px-2.5 py-0.5 rounded-full bg-accent-cyan-subtle text-primary text-[11px] font-bold">Đang học</span>
-                  <span th:if="${ch.trangThai == 'DA_KET_THUC'}" class="px-2.5 py-0.5 rounded-full bg-surface-container text-outline text-[11px] font-bold">Kết thúc</span>
+                <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                  <span th:if="${ch.trangThai == 'DANG_MO_DANG_KY'}" class="inline-block px-2.5 py-0.5 rounded-md bg-status-success/10 text-status-success text-xs font-medium whitespace-nowrap">Đang mở</span>
+                  <span th:if="${ch.trangThai == 'DA_DU_SI_SO'}" class="inline-block px-2.5 py-0.5 rounded-md bg-accent-navy-subtle text-secondary text-xs font-medium whitespace-nowrap">Đã đủ HV</span>
+                  <span th:if="${ch.trangThai == 'DANG_DIEN_RA'}" class="inline-block px-2.5 py-0.5 rounded-md bg-accent-cyan-subtle text-primary text-xs font-medium whitespace-nowrap">Đang học</span>
+                  <span th:if="${ch.trangThai == 'DA_KET_THUC'}" class="inline-block px-2.5 py-0.5 rounded-md bg-surface-container-low text-outline text-xs font-medium whitespace-nowrap">Kết thúc</span>
                 </td>
               </tr>
             </tbody>
@@ -463,7 +445,7 @@
             data: values,
             borderColor: '#00A5DF',
             backgroundColor: gradient,
-            borderWidth: 3,
+            borderWidth: 2.5,
             fill: true,
             tension: 0.35,
             pointBackgroundColor: '#FFFFFF',
@@ -474,6 +456,7 @@
           }]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
@@ -551,6 +534,7 @@
           }]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
           plugins: {

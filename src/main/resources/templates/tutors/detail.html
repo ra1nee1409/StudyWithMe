@@ -7,15 +7,13 @@
     <header th:replace="~{components/user/header :: main-header('tutors')}"></header>
 
     <!-- Tutor Profile Header Section -->
-    <section class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white pt-28 pb-12 px-4 relative overflow-hidden">
-        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
-        
-        <div class="max-w-7xl mx-auto relative z-10">
+    <section class="bg-gradient-to-r from-primary to-secondary text-white pt-28 pb-12 px-4 border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto">
             <!-- Breadcrumbs -->
-            <nav class="flex items-center gap-2 text-xs md:text-sm text-indigo-300 mb-6">
-                <a th:href="@{/}" class="hover:text-white transition">Trang chủ</a>
+            <nav class="flex items-center gap-2 text-xs md:text-sm text-white/75 mb-6">
+                <a th:href="@{/}" class="hover:text-white transition-colors">Trang chủ</a>
                 <span class="material-symbols-outlined text-xs">chevron_right</span>
-                <a th:href="@{/gia-su}" class="hover:text-white transition">Đội ngũ Gia sư</a>
+                <a th:href="@{/gia-su}" class="hover:text-white transition-colors">Đội ngũ Gia sư</a>
                 <span class="material-symbols-outlined text-xs">chevron_right</span>
                 <span class="text-white font-medium truncate max-w-xs" th:text="${tutor.nguoiDung.hoTen}">Thầy Hoàng Văn Nam</span>
             </nav>
@@ -25,66 +23,64 @@
                 <div class="relative shrink-0">
                     <img th:src="${tutor.nguoiDung.anhDaiDien != null and !tutor.nguoiDung.anhDaiDien.isBlank() ? tutor.nguoiDung.anhDaiDien : 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400'}" 
                          th:alt="${tutor.nguoiDung.hoTen}"
-                         class="w-28 h-28 md:w-36 md:h-36 rounded-3xl object-cover ring-4 ring-white/10 shadow-2xl">
-                    <span class="absolute -bottom-2 -right-2 bg-emerald-500 text-white rounded-full p-1.5 ring-4 ring-slate-900 shadow-lg" title="Hồ sơ giảng viên đã xác thực">
-                        <span class="material-symbols-outlined text-lg block">verified</span>
+                         class="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border border-white/20">
+                    <span class="absolute -bottom-1.5 -right-1.5 bg-status-success text-white rounded-full p-1 ring-2 ring-secondary" title="Hồ sơ giảng viên đã xác thực">
+                        <span class="material-symbols-outlined text-[16px] block">verified</span>
                     </span>
                 </div>
 
                 <!-- Profile Info Details -->
                 <div class="flex-1 text-center md:text-left">
-                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 mb-3">
-                        <span class="material-symbols-outlined text-sm">verified_user</span> Gia Sư Kiểm Định Chính Thức
-                    </div>
+                    <p class="text-xs font-medium text-primary-fixed mb-1.5">Gia sư đã kiểm duyệt bằng cấp</p>
                     
-                    <h1 class="text-2xl md:text-4xl font-extrabold text-white tracking-tight mb-2" 
+                    <h1 class="text-2xl md:text-3xl font-semibold text-white tracking-tight mb-2" 
                         th:text="${tutor.nguoiDung.hoTen}">Thầy Hoàng Văn Nam</h1>
                     
-                    <p class="text-indigo-200 text-base md:text-lg font-medium mb-4" 
+                    <p class="text-white/80 text-sm md:text-base font-normal mb-4" 
                        th:text="${tutor.tieuDeChuyenMon}">Thạc sĩ Sư Phạm Toán - 7 năm KN Luyện Thi</p>
 
                     <!-- Stats Row -->
-                    <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 md:gap-6 text-xs md:text-sm text-slate-300">
-                        <div class="flex items-center gap-1 text-amber-400 font-bold bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                            <span class="material-symbols-outlined text-base">star</span>
-                            <span>5.0</span>
-                            <span class="text-slate-400 font-normal">(48 đánh giá)</span>
+                    <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs md:text-sm text-white/90 tabular-nums">
+                        <div class="flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
+                            <span class="material-symbols-outlined text-base text-amber-300">star</span>
+                            <span class="font-medium">5.0</span>
+                            <span class="text-white/70">(48 đánh giá)</span>
                         </div>
-                        <div class="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                            <span class="material-symbols-outlined text-base text-indigo-400">cast_for_education</span>
-                            <span class="font-bold text-white" th:text="${#lists.size(onlineClasses)}">2</span> lớp trực tuyến
+                        <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
+                            <span class="material-symbols-outlined text-base">cast_for_education</span>
+                            <span class="font-medium text-white" th:text="${#lists.size(onlineClasses)}">2</span> lớp trực tuyến
                         </div>
-                        <div class="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                            <span class="material-symbols-outlined text-base text-cyan-400">video_library</span>
-                            <span class="font-bold text-white" th:text="${#lists.size(courses)}">3</span> khóa học video
+                        <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
+                            <span class="material-symbols-outlined text-base">video_library</span>
+                            <span class="font-medium text-white" th:text="${#lists.size(courses)}">3</span> khóa học video
                         </div>
-                        <div class="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                            <span class="material-symbols-outlined text-base text-emerald-400">group</span>
-                            <span class="font-bold text-white">450+</span> học viên đã học
+                        <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
+                            <span class="material-symbols-outlined text-base">group</span>
+                            <span class="font-medium text-white">450+</span> học viên đã học
                         </div>
                     </div>
                 </div>
 
                 <!-- Quick Action Buttons -->
-                <div class="flex flex-wrap md:flex-col items-center gap-3 shrink-0 w-full md:w-auto">
-                    <a href="#lich-day-1k1" class="w-full md:w-auto px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl text-center text-xs md:text-sm shadow-lg shadow-brand-500/30 transition flex items-center justify-center gap-2">
+                <div class="flex flex-wrap md:flex-col items-center gap-2.5 shrink-0 w-full md:w-auto">
+                    <a href="#lich-day-1k1" class="w-full md:w-auto px-5 py-2.5 bg-tertiary-container hover:bg-tertiary text-white font-medium rounded-lg text-center text-xs md:text-sm transition-colors flex items-center justify-center gap-2">
                         <span class="material-symbols-outlined text-base">calendar_month</span>
-                        <span>Xem Lịch & Đặt Ca 1-1</span>
+                        <span>Xem lịch &amp; Đặt ca 1-1</span>
                     </a>
                     <button type="button" 
                             th:attr="data-partner-id=${tutor.nguoiDung.id}, data-partner-name=${tutor.nguoiDung.hoTen}"
                             onclick="openChatModal(this.getAttribute('data-partner-id'), this.getAttribute('data-partner-name'))"
-                            class="w-full md:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl text-center text-xs md:text-sm shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2">
+                            class="w-full md:w-auto px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-medium rounded-lg text-center text-xs md:text-sm border border-white/20 transition-colors flex items-center justify-center gap-2 cursor-pointer">
                         <span class="material-symbols-outlined text-base">chat</span>
-                        <span>Nhắn Tin Tư Vấn 1-1</span>
+                        <span>Nhắn tin tư vấn 1-1</span>
                     </button>
                     <button th:if="${tutor.linkVideoDayThu != null and !tutor.linkVideoDayThu.isBlank()}"
                             type="button" 
                             th:attr="data-video=${tutor.linkVideoDayThu}"
                             onclick="scrollToVideo()"
-                            class="w-full md:w-auto px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-medium rounded-xl text-center text-xs md:text-sm border border-white/15 transition flex items-center justify-center gap-2">
-                        <span class="material-symbols-outlined text-base text-rose-400">smart_display</span>
-                        <span>Xem Dạy Thử Demo</span>
+                            class="w-full md:w-auto px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-medium rounded-lg text-center text-xs md:text-sm border border-white/15 transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                        <span class="material-symbols-outlined text-base">smart_display</span>
+                        <span>Xem dạy thử</span>
                     </button>
                 </div>
             </div>
@@ -381,7 +377,7 @@
             <div class="space-y-6">
 
                 <!-- Sticky Booking Box -->
-                <div class="sticky top-24 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xl">
+                <div class="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xl">
                     <div class="text-center pb-5 mb-5 border-b border-slate-100">
                         <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-brand-700 mb-2">
                             <span class="material-symbols-outlined text-xs">school</span> Lớp Kèm Trực Tuyến 1-1 & Nhóm
@@ -485,7 +481,7 @@
     <!-- Modal Đặt Lịch Ca Học 1-1 (WBS 2.3) -->
     <div id="datLich1k1Modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl overflow-hidden max-w-lg w-full shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div class="p-5 bg-gradient-to-r from-brand-700 to-indigo-800 text-white flex items-center justify-between">
+            <div class="p-5 bg-secondary text-white flex items-center justify-between">
                 <div>
                     <h4 class="font-bold text-base flex items-center gap-2">
                         <span class="material-symbols-outlined text-xl">event_available</span>
@@ -549,7 +545,7 @@
     <!-- Modal Nhắn Tin Tư Vấn 1-1 (MongoDB Chat) -->
     <div id="quickChatModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl overflow-hidden max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div class="p-5 bg-gradient-to-r from-emerald-700 to-teal-800 text-white flex items-center justify-between">
+            <div class="p-5 bg-primary text-white flex items-center justify-between">
                 <div>
                     <h4 class="font-bold text-base flex items-center gap-2">
                         <span class="material-symbols-outlined text-xl">chat</span>
@@ -594,7 +590,7 @@
     <!-- Modal Đăng Ký Học Kèm / Tư Vấn Lớp -->
     <div id="registerClassModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl overflow-hidden max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div class="p-5 bg-gradient-to-r from-indigo-900 to-brand-700 text-white flex items-center justify-between">
+            <div class="p-5 bg-secondary text-white flex items-center justify-between">
                 <div>
                     <h4 class="font-bold text-base">Đăng Ký Học Cùng Gia Sư</h4>
                     <p class="text-xs text-indigo-200 mt-0.5" id="modalClassTitle">Lớp học trực tuyến</p>

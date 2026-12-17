@@ -2,34 +2,28 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
   <!-- ==================== STUDENT SIDEBAR COMPONENT ==================== -->
-  <aside th:fragment="student-sidebar(activeTab)" class="fixed left-0 top-0 h-screen w-72 bg-surface-card z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-surface-container">
+  <aside th:fragment="student-sidebar(activeTab)" class="fixed left-0 top-0 h-screen w-72 bg-surface-card z-50 flex flex-col justify-between border-r border-outline-variant">
     <div class="flex flex-col flex-1 min-h-0">
       
       <!-- Brand Logo Header -->
-      <div class="px-5 py-4 border-b border-surface-container flex items-center justify-between">
+      <div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
         <a th:href="@{/}" class="flex items-center gap-2 group">
-          <img th:src="@{/images/logo-icon.png}" src="/images/logo-icon.png" alt="StudyWithMe" class="h-7 w-7 object-contain transition-transform group-hover:scale-105">
+          <img th:src="@{/images/logo-icon.png}" src="/images/logo-icon.png" alt="StudyWithMe" class="h-7 w-7 object-contain">
           <img th:src="@{/images/logo-text.png}" src="/images/logo-text.png" alt="StudyWithMe" class="h-5 object-contain">
         </a>
-        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-primary/10 text-primary">Học viên</span>
+        <span class="text-xs font-medium text-primary">Học viên</span>
       </div>
 
       <!-- Student Profile Box -->
-      <div class="p-5 bg-surface-container-low/60 border-b border-surface-container/40">
-        <div class="flex items-center gap-3 mb-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm text-white font-bold">
-            <span class="material-symbols-outlined text-[22px]">school</span>
+      <div class="px-5 py-4 bg-surface-container-low/70 border-b border-outline-variant">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0 text-white font-medium">
+            <span class="material-symbols-outlined text-[18px]">school</span>
           </div>
           <div class="flex flex-col min-w-0 flex-1">
-            <span class="font-bold text-sm text-on-surface truncate" th:text="${studentName ?: 'Học viên StudyWithMe'}">Học viên</span>
-            <span class="text-xs text-on-surface-variant truncate">Góc Học Tập & Lớp Trực Tuyến</span>
+            <span class="font-semibold text-sm text-on-surface truncate" th:text="${studentName ?: 'Học viên StudyWithMe'}">Học viên</span>
+            <span class="text-xs text-on-surface-variant truncate">Cổng học tập cá nhân</span>
           </div>
-        </div>
-        <div class="flex items-center justify-between text-xs">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-status-success/10 text-status-success font-semibold">
-            <span class="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse"></span>Đang học tích cực
-          </span>
-          <span class="text-primary bg-accent-cyan-subtle px-2 py-0.5 rounded-full font-medium">Học viên Pro</span>
         </div>
       </div>
 

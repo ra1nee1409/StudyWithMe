@@ -88,6 +88,15 @@ public class HoSoGiangVien {
     @Column(name = "ngay_cap_nhat", nullable = false)
     private LocalDateTime ngayCapNhat;
 
+    @Transient
+    private BigDecimal giaThapNhat;
+
+    @Transient
+    private String lichTrongGanNhat;
+
+    @Transient
+    private Integer soLopDangMo;
+
     public Long getId() {
         return id;
     }

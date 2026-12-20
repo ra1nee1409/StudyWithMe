@@ -116,6 +116,7 @@ class NotificationIntegrationTest {
                                 .tieuDeChuyenMon("Thạc sĩ Sư Phạm Toán")
                                 .gioiThieuBanThan("5 năm kinh nghiệm dạy kèm 1-1")
                                 .soDuVi(BigDecimal.ZERO)
+                                .trangThaiDuyet(com.studywithme.entity.enums.admin.TrangThaiGiangVien.DA_DUYET)
                                 .build());
         }
 

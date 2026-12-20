@@ -91,9 +91,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                             if (jwtTokenProvider.validateToken(jwt)) {
                                 Long userId = jwtTokenProvider.getUserIdFromJWT(jwt);
                                 UserDetails userDetails = customUserDetailsService.loadUserById(userId);
-                                UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                                        userDetails, null, userDetails.getAuthorities());
-                                accessor.setUser(auth);
+                                if (userDetails.isEnabled() && userDetails.isAccountNonLocked()
+                                        && jwtTokenProvider.matchesPasswordFingerprint(jwt, userDetails.getPassword())) {
+                                    UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                                            userDetails, null, userDetails.getAuthorities());
+                                    accessor.setUser(auth);
+                                }
                             }
                         }
                     }
@@ -108,6 +111,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     String destination = accessor.getDestination();
                     if (!isSubscriptionAllowed(currentUserId, destination)) {
                         throw new AccessDeniedException("Không có quyền đăng ký kênh WebSocket: " + destination);
+                    }
+                } else if (StompCommand.SEND.equals(accessor.getCommand())) {
+                    // Mọi tin nhắn và thông báo đều phát từ server qua REST API; chặn client gửi thẳng vào broker
+                    String destination = accessor.getDestination();
+                    if (destination == null || destination.startsWith("/topic/") || destination.startsWith("/queue/")
+                            || !destination.startsWith("/app/")) {
+                        throw new AccessDeniedException("Không được phép gửi trực tiếp lên kênh WebSocket: " + destination);
                     }
                 }
                 return message;

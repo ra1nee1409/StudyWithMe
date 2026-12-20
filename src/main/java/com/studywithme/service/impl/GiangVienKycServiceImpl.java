@@ -226,7 +226,12 @@ public class GiangVienKycServiceImpl implements GiangVienKycService {
         if (fileChungChi != null && !fileChungChi.isEmpty()) {
             finalFileUrl = fileStorageService.luuTepChungChi(fileChungChi);
         } else if (request.getLinkAnhChungChi() != null && !request.getLinkAnhChungChi().isBlank()) {
-            finalFileUrl = sanitizeHttpUrl(request.getLinkAnhChungChi(), "Link ảnh chứng chỉ");
+            String candidate = sanitizeHttpUrl(request.getLinkAnhChungChi(), "Link ảnh chứng chỉ");
+            if (candidate != null && candidate.startsWith("/uploads/cv/")
+                    && !chungChiGiangVienRepository.existsByGiangVienNguoiDungIdAndLinkAnhChungChi(user.getId(), candidate)) {
+                throw new IllegalArgumentException("Không thể gán đường dẫn tệp chứng chỉ nội bộ không thuộc tài khoản của bạn. Vui lòng tải tệp mới.");
+            }
+            finalFileUrl = candidate;
         }
 
         HoSoGiangVien savedHoSo = hoSoGiangVienRepository.save(hoSo);

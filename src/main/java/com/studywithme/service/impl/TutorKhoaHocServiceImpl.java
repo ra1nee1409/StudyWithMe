@@ -15,6 +15,7 @@ import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.BaiHocRepository;
 import com.studywithme.repository.ChuongHocRepository;
 import com.studywithme.repository.DanhMucRepository;
+import com.studywithme.repository.GhiDanhKhoaHocRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.TienDoBaiHocRepository;
@@ -43,6 +44,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
     private final BaiHocRepository baiHocRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final DanhMucRepository danhMucRepository;
+    private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     private final TienDoBaiHocRepository tienDoBaiHocRepository;
     private final FileStorageService fileStorageService;
 
@@ -127,12 +129,18 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         kh.setGiaKhuyenMai(request.getGiaKhuyenMai());
         String anhCu = kh.getAnhDaiDienKhoaHoc();
         if (request.getAnhDaiDienKhoaHoc() != null && !request.getAnhDaiDienKhoaHoc().isBlank()) {
-            kh.setAnhDaiDienKhoaHoc(chuanHoaDuongDanAnh(request.getAnhDaiDienKhoaHoc()));
+            String anhMoi = chuanHoaDuongDanAnh(request.getAnhDaiDienKhoaHoc());
+            if (anhMoi != null && anhMoi.startsWith("/uploads/courses/")
+                    && khoaHocRepository.existsByAnhDaiDienKhoaHocAndIdNot(anhMoi, kh.getId())) {
+                throw new IllegalArgumentException("Đường dẫn ảnh khóa học nội bộ đang thuộc về khóa học khác.");
+            }
+            kh.setAnhDaiDienKhoaHoc(anhMoi);
         }
         kh.setMoTaChiTiet(request.getMoTaChiTiet());
 
         KhoaHoc saved = khoaHocRepository.save(kh);
-        if (anhCu != null && !anhCu.equals(saved.getAnhDaiDienKhoaHoc())) {
+        if (anhCu != null && !anhCu.equals(saved.getAnhDaiDienKhoaHoc())
+                && !khoaHocRepository.existsByAnhDaiDienKhoaHoc(anhCu)) {
             fileStorageService.xoaTepCuTrongThuMuc(anhCu, FileStorageService.FOLDER_COURSES);
         }
         khoiTaoDeCuong(saved);
@@ -242,6 +250,7 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương học #" + chuongHocId));
 
         kiemTraQuyenSoHuu(chuong.getKhoaHoc(), giangVienId);
+        kiemTraKhongXoaNoiDungDaCoHocVien(chuong.getKhoaHoc());
         tienDoBaiHocRepository.deleteByBaiHocChuongHocId(chuongHocId);
         chuongHocRepository.delete(chuong);
     }
@@ -316,8 +325,18 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài học #" + baiHocId));
 
         kiemTraQuyenSoHuu(baiHoc.getChuongHoc().getKhoaHoc(), giangVienId);
+        kiemTraKhongXoaNoiDungDaCoHocVien(baiHoc.getChuongHoc().getKhoaHoc());
         tienDoBaiHocRepository.deleteByBaiHocId(baiHocId);
         baiHocRepository.delete(baiHoc);
+    }
+
+    private void kiemTraKhongXoaNoiDungDaCoHocVien(KhoaHoc khoaHoc) {
+        if (khoaHoc != null
+                && khoaHoc.getTrangThai() == TrangThaiKhoaHoc.DA_XUAT_BAN
+                && ghiDanhKhoaHocRepository.existsByKhoaHocId(khoaHoc.getId())) {
+            throw new IllegalStateException(
+                    "Không thể xóa chương hoặc bài học của khóa đã xuất bản và đã có học viên ghi danh. Hãy chỉnh sửa nội dung thay vì xóa.");
+        }
     }
 
     private void khoiTaoDeCuong(KhoaHoc khoaHoc) {

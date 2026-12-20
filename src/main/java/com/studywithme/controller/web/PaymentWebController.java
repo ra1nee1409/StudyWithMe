@@ -3,6 +3,7 @@ package com.studywithme.controller.web;
 import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.cart.PaymentResultDto;
 import com.studywithme.entity.DatLich1k1;
+import com.studywithme.entity.DonHang;
 import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
@@ -10,6 +11,7 @@ import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.entity.enums.giaovien.TrangThaiLopHoc;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.repository.DatLich1k1Repository;
+import com.studywithme.repository.DonHangRepository;
 import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
@@ -20,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -44,9 +47,13 @@ public class PaymentWebController {
     private final NguoiDungRepository nguoiDungRepository;
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
+    private final DonHangRepository donHangRepository;
 
     @Value("${app.payment.demo-enabled:false}")
     private boolean demoPaymentEnabled;
+
+    @Value("${app.base-url:http://localhost:8080}")
+    private String appBaseUrl;
 
     private Optional<NguoiDung> getUserFromPrincipal(Principal principal) {
         if (principal == null)
@@ -212,12 +219,16 @@ public class PaymentWebController {
             @RequestParam(name = "id", required = false) List<String> idParams,
             Model model,
             Principal principal,
+            Authentication authentication,
             RedirectAttributes redirectAttributes) {
         Long orderCode = parseFirstLong(orderCodeParams);
         Long id = bookingId != null ? bookingId : parseFirstLong(idParams);
         boolean cancel = "true".equalsIgnoreCase(cancelParam);
         log.info("Nhận callback từ payOS: orderCode={}, status={}, cancel={}, type={}, id={}", orderCode, status,
                 cancel, type, id);
+
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_QUAN_TRI".equals(a.getAuthority()));
 
         // Xử lý riêng cho ca học 1-1 ký quỹ
         if ("1k1".equalsIgnoreCase(type)) {
@@ -249,25 +260,38 @@ public class PaymentWebController {
                 }
                 Long lookupCode = savedOrderCode;
                 boolean verifiedPaid = false;
+                Long verifiedAmount = null;
                 if (lookupCode != null) {
                     PaymentLink linkInfo = payOsService.layThongTinThanhToan(lookupCode);
-                    long expected = caHoc.getHocPhiCaHoc() != null ? caHoc.getHocPhiCaHoc().longValue() : 0L;
+                    long expected = caHoc.getHocPhiCaHoc() != null
+                            ? caHoc.getHocPhiCaHoc().setScale(0, java.math.RoundingMode.HALF_UP).longValue()
+                            : 0L;
                     if (linkInfo != null && linkInfo.getStatus() != null
                             && "PAID".equalsIgnoreCase(linkInfo.getStatus().name())
-                            && (expected == 0 || (linkInfo.getAmountPaid() != null && linkInfo.getAmountPaid() >= expected))) {
+                            && expected > 0 && linkInfo.getAmountPaid() != null && linkInfo.getAmountPaid() >= expected) {
                         verifiedPaid = true;
+                        verifiedAmount = linkInfo.getAmountPaid();
                     }
                 }
-                if (!verifiedPaid && !demoPaymentEnabled) {
-                    redirectAttributes.addFlashAttribute("errorMessage",
-                            "Giao dịch thanh toán ký quỹ chưa được xác nhận hoàn tất từ PayOS. Vui lòng kiểm tra lại sau giây lát.");
-                    return "redirect:/student/ca-hoc";
+                boolean isBookingOwner = principal != null && caHoc.getHocVien() != null
+                        && caHoc.getHocVien().getEmail() != null
+                        && caHoc.getHocVien().getEmail().equalsIgnoreCase(principal.getName());
+                if (!verifiedPaid) {
+                    if (!demoPaymentEnabled || (!isBookingOwner && !isAdmin)) {
+                        redirectAttributes.addFlashAttribute("errorMessage",
+                                "Giao dịch thanh toán ký quỹ chưa được xác nhận hoàn tất từ PayOS. Vui lòng kiểm tra lại sau giây lát.");
+                        return "redirect:/student/ca-hoc";
+                    }
+                    // Chế độ demo hợp lệ của chính chủ/Admin: kích hoạt trong transaction khóa dòng, không save bản detached cũ
+                    datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
+                } else {
+                    boolean activated = payOsService.kichHoatDonHang(lookupCode, String.valueOf(lookupCode), verifiedAmount);
+                    if (!activated) {
+                        redirectAttributes.addFlashAttribute("errorMessage",
+                                "Không thể kích hoạt ký quỹ ca học (ca học có thể đã bị hủy hoặc thay đổi trạng thái).");
+                        return "redirect:/student/ca-hoc";
+                    }
                 }
-                if (lookupCode != null && (caHoc.getMaGiaoDichPayos() == null || caHoc.getMaGiaoDichPayos().isBlank())) {
-                    caHoc.setMaGiaoDichPayos(String.valueOf(lookupCode));
-                    datLich1k1Repository.save(caHoc);
-                }
-                datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
                 redirectAttributes.addFlashAttribute("successMessage",
                         "Thanh toán ký quỹ ca học 1-1 thành công! Sàn StudyWithMe đang giữ bảo đảm học phí của bạn.");
             } catch (Exception e) {
@@ -280,6 +304,24 @@ public class PaymentWebController {
         PaymentResultDto result = paymentService.xuLyPayOsCallback(orderCode);
 
         Optional<NguoiDung> userOpt = getUserFromPrincipal(principal);
+        // Ẩn chi tiết nhạy cảm nếu người truy cập không phải chủ đơn hàng hoặc Quản trị viên
+        if (orderCode != null && !isAdmin) {
+            DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
+            if (donHang != null) {
+                String ownerEmail = donHang.getNguoiDung() != null ? donHang.getNguoiDung().getEmail() : null;
+                boolean isOwner = principal != null && ownerEmail != null && ownerEmail.equalsIgnoreCase(principal.getName());
+                if (!isOwner) {
+                    result = PaymentResultDto.builder()
+                            .thanhCong(result.isThanhCong())
+                            .maLoi(result.getMaLoi())
+                            .thongDiep(result.isThanhCong()
+                                    ? "Thanh toán đã được ghi nhận. Vui lòng đăng nhập bằng tài khoản đặt hàng để xem chi tiết."
+                                    : result.getThongDiep())
+                            .danhSachKhoaHoc(List.of())
+                            .build();
+                }
+            }
+        }
         model.addAttribute("result", result);
         model.addAttribute("currentUser", userOpt.orElse(null));
         model.addAttribute("isLoggedIn", userOpt.isPresent());
@@ -307,12 +349,8 @@ public class PaymentWebController {
     }
 
     private String getBaseUrl(HttpServletRequest request) {
-        String scheme = request.getScheme();
-        String serverName = request.getServerName();
-        int serverPort = request.getServerPort();
-        if ((scheme.equals("http") && serverPort == 80) || (scheme.equals("https") && serverPort == 443)) {
-            return scheme + "://" + serverName;
-        }
-        return scheme + "://" + serverName + ":" + serverPort;
+        return appBaseUrl != null && !appBaseUrl.isBlank()
+                ? appBaseUrl.replaceAll("/+$", "")
+                : "http://localhost:8080";
     }
 }

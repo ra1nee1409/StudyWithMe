@@ -60,7 +60,7 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
     @Override
     @Transactional
     public LichDayGiaSu taoHoacCapNhatSlot(Long giangVienId, LichDaySlotRequest request) {
-        HoSoGiangVien giangVien = hoSoGiangVienRepository.findById(giangVienId)
+        HoSoGiangVien giangVien = hoSoGiangVienRepository.findByIdForUpdate(giangVienId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ giảng viên ID: " + giangVienId));
 
         if (request.getGioBatDau() == null || request.getGioKetThuc() == null) {

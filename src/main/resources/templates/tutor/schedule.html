@@ -271,12 +271,20 @@
       btn.disabled = true;
       btn.innerText = 'Đang lưu...';
 
+      const rawFee = Number(document.getElementById('modalHocPhi').value);
+      if (!Number.isFinite(rawFee) || rawFee <= 0) {
+        alert('Học phí mỗi giờ phải lớn hơn 0 VNĐ.');
+        btn.disabled = false;
+        btn.innerText = 'Lưu Khung Giờ';
+        return;
+      }
+
       const payload = {
         thuTrongTuan: document.getElementById('modalThuTrongTuan').value,
         gioBatDau: document.getElementById('modalGioBatDau').value,
         gioKetThuc: document.getElementById('modalGioKetThuc').value,
         loaiLich: document.getElementById('modalLoaiLich').value,
-        hocPhiMoiGio: parseFloat(document.getElementById('modalHocPhi').value) || 150000,
+        hocPhiMoiGio: rawFee,
         ghiChu: document.getElementById('modalGhiChu').value
       };
 

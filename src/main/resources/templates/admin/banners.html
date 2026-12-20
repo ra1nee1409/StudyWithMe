@@ -264,10 +264,12 @@
       toast.className = `p-3.5 px-4 rounded-xl shadow-lg border flex items-center gap-2.5 text-xs font-semibold pointer-events-auto transition-all transform translate-y-2 opacity-0 ${
         isSuccess ? 'bg-status-success text-white border-status-success' : 'bg-error text-white border-error'
       }`;
-      toast.innerHTML = `
-        <span class="material-symbols-outlined text-[18px]">${isSuccess ? 'check_circle' : 'error'}</span>
-        <span>${message}</span>
-      `;
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'material-symbols-outlined text-[18px]';
+      iconSpan.textContent = isSuccess ? 'check_circle' : 'error';
+      const textSpan = document.createElement('span');
+      textSpan.textContent = message == null ? '' : String(message);
+      toast.append(iconSpan, textSpan);
       container.appendChild(toast);
 
       requestAnimationFrame(() => {
@@ -303,7 +305,7 @@
           renderBangBanner(danhSachBannerHienTai);
           capNhatThongKeBanner(danhSachBannerHienTai);
         } else {
-          tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-error">${result.thongBao}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-error">${escBannerHtml(result.thongBao || 'Không thể tải danh sách banner.')}</td></tr>`;
         }
       } catch (err) {
         console.error(err);
@@ -342,7 +344,7 @@
           <!-- Thumbnail -->
           <td class="py-3 px-4">
             <div class="w-44 h-20 rounded-xl bg-surface-container overflow-hidden border border-surface-container/60 shadow-xs group relative">
-              <img src="${escBannerHtml(b.linkAnhBanner)}" alt="${escBannerHtml(b.tieuDe)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/logo.png'">
+              <img src="${escBannerHtml(safeBannerUrl(b.linkAnhBanner))}" alt="${escBannerHtml(b.tieuDe)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/logo.png'">
               <a href="${escBannerHtml(safeBannerUrl(b.linkAnhBanner))}" target="_blank" rel="noopener" title="Xem ảnh gốc" class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                 <span class="material-symbols-outlined text-[20px]">zoom_in</span>
               </a>

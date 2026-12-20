@@ -89,6 +89,7 @@ class Wbs2TutorSlotAndBookingIntegrationTest {
                 .nguoiDung(tutorUser)
                 .tieuDeChuyenMon("Gia sư Chuyên Toán & Lý 1-1")
                 .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(com.studywithme.entity.enums.admin.TrangThaiGiangVien.DA_DUYET)
                 .build();
         tutorProfile = hoSoGiangVienRepository.save(tutorProfile);
 

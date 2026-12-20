@@ -595,15 +595,20 @@
       });
     }
 
-    // 6. Gửi link phòng họp Google Meet
+    // 6. Gửi link phòng họp trực tuyến thật (Google Meet / Zoom)
     function sendGoogleMeetLink() {
       if (!activeTargetUserId) return;
-      const code = Math.random().toString(36).substring(2, 5) + '-' + Math.random().toString(36).substring(2, 6) + '-' + Math.random().toString(36).substring(2, 5);
-      const meetUrl = `https://meet.google.com/${code}`;
+      const rawUrl = prompt('Nhập đường link phòng học Google Meet / Zoom (bắt đầu bằng https://):', 'https://meet.google.com/');
+      if (!rawUrl) return;
+      const meetUrl = rawUrl.trim();
+      if (!/^https?:\/\/.+/.test(meetUrl)) {
+        alert('Link phòng học không hợp lệ. Vui lòng nhập đường dẫn bắt đầu bằng https://');
+        return;
+      }
 
       const payload = {
         nguoiNhanId: Number(activeTargetUserId),
-        noiDung: `Tham gia phòng học trực tuyến Google Meet: ${meetUrl}`,
+        noiDung: `Tham gia phòng học trực tuyến: ${meetUrl}`,
         loaiTinNhan: 'VAN_BAN'
       };
 

@@ -89,4 +89,10 @@ public interface DatLich1k1Repository extends JpaRepository<DatLich1k1, Long> {
 
     List<DatLich1k1> findTop5ByGiangVienIdAndTrangThaiInAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
             Long giangVienId, List<TrangThaiDatLich> trangThais);
+
+    boolean existsByHocVienIdAndTrangThaiIn(Long hocVienId, java.util.Collection<TrangThaiDatLich> trangThais);
+
+    boolean existsByGiangVienIdAndTrangThaiIn(Long giangVienId, java.util.Collection<TrangThaiDatLich> trangThais);
+
+    long countByGiangVienIdAndTrangThaiIn(Long giangVienId, java.util.Collection<TrangThaiDatLich> trangThais);
 }

@@ -4,9 +4,15 @@ import com.studywithme.dto.user.CapNhatHoSoRequest;
 import com.studywithme.dto.user.DoiMatKhauRequest;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.enums.admin.TrangThaiRutTien;
+import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.exception.ResourceNotFoundException;
+import com.studywithme.repository.DangKyLopHocRepository;
+import com.studywithme.repository.DatLich1k1Repository;
+import com.studywithme.repository.GhiDanhKhoaHocRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.repository.YeuCauRutTienRepository;
 import com.studywithme.service.AdminNguoiDungService;
 import com.studywithme.service.FileStorageService;
 import com.studywithme.service.ProfileService;
@@ -16,6 +22,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -23,6 +32,10 @@ public class ProfileServiceImpl implements ProfileService {
 
     private final NguoiDungRepository nguoiDungRepository;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
+    private final DatLich1k1Repository datLich1k1Repository;
+    private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
+    private final DangKyLopHocRepository dangKyLopHocRepository;
+    private final YeuCauRutTienRepository yeuCauRutTienRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
     private final AdminNguoiDungService adminNguoiDungService;
@@ -54,17 +67,26 @@ public class ProfileServiceImpl implements ProfileService {
             user.setSoDienThoai(sdt);
         }
         String avatarCu = user.getAnhDaiDien();
-        if (request.getAnhDaiDien() != null && !request.getAnhDaiDien().isBlank()) {
+        if (request.getAnhDaiDien() != null) {
             String avatar = request.getAnhDaiDien().trim();
-            boolean isExternal = avatar.matches("^https?://.+");
-            boolean isAllowedLocal = avatar.startsWith("/uploads/avatars/") || avatar.startsWith("/images/");
-            if ((!isExternal && !isAllowedLocal) || avatar.contains("..")) {
-                throw new IllegalArgumentException("Đường dẫn ảnh đại diện không hợp lệ.");
+            if (avatar.isEmpty()) {
+                user.setAnhDaiDien(null);
+            } else {
+                boolean isExternal = avatar.matches("^https?://.+");
+                boolean isAllowedLocal = avatar.startsWith("/uploads/avatars/") || avatar.startsWith("/images/");
+                if ((!isExternal && !isAllowedLocal) || avatar.contains("..")) {
+                    throw new IllegalArgumentException("Đường dẫn ảnh đại diện không hợp lệ.");
+                }
+                if (avatar.startsWith("/uploads/avatars/")
+                        && nguoiDungRepository.existsByAnhDaiDienAndIdNot(avatar, user.getId())) {
+                    throw new IllegalArgumentException("Đường dẫn ảnh đại diện nội bộ đang thuộc về tài khoản khác.");
+                }
+                user.setAnhDaiDien(avatar);
             }
-            user.setAnhDaiDien(avatar);
         }
         user = nguoiDungRepository.save(user);
-        if (avatarCu != null && !avatarCu.equals(user.getAnhDaiDien())) {
+        if (avatarCu != null && !avatarCu.equals(user.getAnhDaiDien())
+                && !nguoiDungRepository.existsByAnhDaiDien(avatarCu)) {
             fileStorageService.xoaTepCuTrongThuMuc(avatarCu, FileStorageService.FOLDER_AVATARS);
         }
 
@@ -91,8 +113,8 @@ public class ProfileServiceImpl implements ProfileService {
                 || request.getXacNhanMatKhau() == null || request.getXacNhanMatKhau().isBlank()) {
             throw new IllegalArgumentException("Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu.");
         }
-        if (request.getMatKhauMoi().length() < 6 || request.getMatKhauMoi().length() > 72) {
-            throw new IllegalArgumentException("Mật khẩu mới phải từ 6 đến 72 ký tự.");
+        if (request.getMatKhauMoi().length() < 6 || request.getMatKhauMoi().length() > 32) {
+            throw new IllegalArgumentException("Mật khẩu mới phải từ 6 đến 32 ký tự.");
         }
 
         NguoiDung user = layThongTinNguoiDung(email);
@@ -127,8 +149,35 @@ public class ProfileServiceImpl implements ProfileService {
         if (!passwordEncoder.matches(matKhauHienTai, user.getMatKhau())) {
             throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác.");
         }
+        kiemTraDieuKienTuXoaTaiKhoan(user);
         adminNguoiDungService.xoaNguoiDungVinhVien(user.getId(), null);
         log.info("Người dùng {} (ID #{}) đã tự xóa tài khoản thành công.", email, user.getId());
+    }
+
+    private void kiemTraDieuKienTuXoaTaiKhoan(NguoiDung user) {
+        if (user.getSoDuVi() != null && user.getSoDuVi().compareTo(BigDecimal.ZERO) > 0) {
+            throw new IllegalStateException("Không thể tự xóa tài khoản khi ví vẫn còn số dư. Vui lòng xử lý hết số dư trước.");
+        }
+        List<TrangThaiDatLich> activeEscrowStates = List.of(
+                TrangThaiDatLich.DA_THANH_TOAN_KY_QUY, TrangThaiDatLich.DANG_DIEN_RA);
+        if (datLich1k1Repository.existsByHocVienIdAndTrangThaiIn(user.getId(), activeEscrowStates)) {
+            throw new IllegalStateException("Không thể tự xóa tài khoản khi vẫn còn ca học 1-1 đã ký quỹ hoặc đang diễn ra.");
+        }
+        hoSoGiangVienRepository.findByNguoiDungId(user.getId()).ifPresent(gv -> {
+            if (gv.getSoDuVi() != null && gv.getSoDuVi().compareTo(BigDecimal.ZERO) > 0) {
+                throw new IllegalStateException("Không thể tự xóa tài khoản giảng viên khi ví thu nhập vẫn còn số dư.");
+            }
+            if (yeuCauRutTienRepository.existsByGiangVienIdAndTrangThai(gv.getId(), TrangThaiRutTien.CHO_XU_LY)) {
+                throw new IllegalStateException("Không thể tự xóa tài khoản khi vẫn còn yêu cầu rút tiền đang chờ xử lý.");
+            }
+            if (datLich1k1Repository.existsByGiangVienIdAndTrangThaiIn(gv.getId(), activeEscrowStates)) {
+                throw new IllegalStateException("Không thể tự xóa tài khoản giảng viên khi vẫn còn ca học 1-1 đã ký quỹ với học viên.");
+            }
+            if (ghiDanhKhoaHocRepository.existsByKhoaHocGiangVienId(gv.getId())
+                    || dangKyLopHocRepository.countByLopHocGiangVienId(gv.getId()) > 0) {
+                throw new IllegalStateException("Không thể tự xóa tài khoản giảng viên đang có học viên ghi danh khóa học hoặc lớp trực tuyến. Vui lòng liên hệ quản trị viên.");
+            }
+        });
     }
 }
 

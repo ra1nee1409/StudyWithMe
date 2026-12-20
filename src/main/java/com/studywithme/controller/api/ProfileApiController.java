@@ -4,9 +4,13 @@ import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.user.CapNhatHoSoRequest;
 import com.studywithme.dto.user.DoiMatKhauRequest;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.security.JwtTokenProvider;
+import com.studywithme.security.UserPrincipal;
 import com.studywithme.service.ProfileService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +26,7 @@ import java.util.Map;
 public class ProfileApiController {
 
     private final ProfileService profileService;
+    private final JwtTokenProvider jwtTokenProvider;
 
     /**
      * API Lấy thông tin cá nhân hiện tại
@@ -66,13 +71,19 @@ public class ProfileApiController {
     @PostMapping("/doi-mat-khau")
     public ResponseEntity<ApiResponse<String>> doiMatKhau(
             @Valid @RequestBody DoiMatKhauRequest request,
-            Principal principal) {
+            Principal principal,
+            HttpServletRequest httpRequest) {
         if (principal == null) {
             return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập."));
         }
 
         profileService.doiMatKhau(principal.getName(), request);
-        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công."));
+        // Cấp lại JWT mới khớp dấu vân tay mật khẩu mới để phiên hiện tại không bị văng 401 (các token cũ trên thiết bị khác vẫn bị vô hiệu)
+        NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());
+        String freshToken = jwtTokenProvider.generateTokenFromUserPrincipal(UserPrincipal.create(updated));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, jwtTokenProvider.buildAuthCookie(freshToken, httpRequest.isSecure()).toString())
+                .body(ApiResponse.success("Đổi mật khẩu thành công.", freshToken));
     }
 
     /**

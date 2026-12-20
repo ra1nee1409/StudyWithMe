@@ -59,6 +59,7 @@ public class ChungChiGiangVien {
     @Builder.Default
     private TrangThaiXacThuc trangThaiXacThuc = TrangThaiXacThuc.CHO_XAC_THUC;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "ly_do_tu_choi", columnDefinition = "NVARCHAR(MAX)")
     private String lyDoTuChoi;
 

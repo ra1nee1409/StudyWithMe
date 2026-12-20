@@ -84,7 +84,7 @@
             </div>
           </div>
           <div>
-            <span class="text-3xl font-extrabold text-on-surface tracking-tight">0</span>
+            <span class="text-3xl font-extrabold text-on-surface tracking-tight" th:text="${tongDangChoRutFormat ?: '0'}">0</span>
             <span class="text-sm font-semibold text-on-surface-variant ml-1">VNĐ</span>
           </div>
           <div class="flex items-center justify-between text-xs text-on-surface-variant pt-2 border-t border-surface-container/40">
@@ -233,7 +233,7 @@
             </div>
           </div>
 
-          <!-- Withdrawal Form (UI Only Prototype) -->
+          <!-- Withdrawal Form -->
           <form id="withdrawForm" onsubmit="handleWithdrawSubmit(event)" class="space-y-4 text-xs">
             
             <!-- Beneficiary Bank Dropdown -->
@@ -287,12 +287,12 @@
                 <label class="font-bold text-on-surface">
                   Số tiền muốn rút (VNĐ) <span class="text-primary">*</span>
                 </label>
-                <span class="text-[11px] text-on-surface-variant">Tối thiểu: 100.000 VNĐ</span>
+                <span class="text-[11px] text-on-surface-variant">Tối thiểu: 10.000 VNĐ</span>
               </div>
               <input type="number"
                      id="withdrawAmount"
                      required
-                     min="100000"
+                     min="10000"
                      step="10000"
                      placeholder="Nhập số tiền muốn rút..."
                      oninput="updateRemainingBalance()"
@@ -445,18 +445,45 @@
       }, 4000);
     }
 
-    function handleWithdrawSubmit(event) {
+    async function handleWithdrawSubmit(event) {
       event.preventDefault();
       const input = document.getElementById('withdrawAmount');
+      const bankSelect = document.getElementById('bankSelect');
+      const accountNumber = document.getElementById('accountNumber').value.trim();
+      const accountHolder = document.getElementById('accountHolder').value.trim();
+      const submitBtn = event.target.querySelector('button[type="submit"]');
       const val = parseInt(input.value || '0', 10);
 
-      if (val <= 0 || val > currentBalance) {
-        alert('Số tiền rút phải lớn hơn 0 và không được vượt quá số dư ví khả dụng (' + currentBalance.toLocaleString('vi-VN') + ' VNĐ).');
+      if (val < 10000 || val > currentBalance) {
+        alert('Số tiền rút phải từ 10.000 VNĐ và không được vượt quá số dư ví khả dụng (' + currentBalance.toLocaleString('vi-VN') + ' VNĐ).');
         return;
       }
 
-      closeWithdrawModal();
-      showWalletToast('Đã tiếp nhận yêu cầu rút ' + val.toLocaleString('vi-VN') + ' VNĐ! Hệ thống sẽ chuyển tiền về tài khoản trong 24 - 48h.');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/giang-vien/vi-tien/rut-tien', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenNganHang: bankSelect.options[bankSelect.selectedIndex].text.split(' - ')[0],
+            soTaiKhoan: accountNumber,
+            tenChuTaiKhoan: accountHolder,
+            soTienRut: val
+          })
+        });
+        const data = await res.json();
+        if (res.ok && (data.thanhCong || data.success)) {
+          closeWithdrawModal();
+          showWalletToast(data.thongBao || data.message || ('Đã gửi yêu cầu rút ' + val.toLocaleString('vi-VN') + ' VNĐ thành công!'));
+          setTimeout(() => window.location.reload(), 900);
+        } else {
+          alert(data.thongBao || data.message || 'Không thể gửi yêu cầu rút tiền.');
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      } catch (err) {
+        alert('Lỗi kết nối máy chủ khi gửi yêu cầu rút tiền.');
+        if (submitBtn) submitBtn.disabled = false;
+      }
     }
 
     /* Filter Transactions by Tab */

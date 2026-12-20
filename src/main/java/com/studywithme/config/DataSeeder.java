@@ -151,7 +151,7 @@ public class DataSeeder implements CommandLineRunner {
                     .nguoiDung(tutorCustom)
                     .tieuDeChuyenMon("Thạc Sĩ Sư Phạm - Giảng Viên Khóa Học Test")
                     .gioiThieuBanThan("Tài khoản giảng viên mẫu dùng để kiểm thử hệ thống.")
-                    .linkVideoDayThu("https://www.youtube.com/embed/dQw4w9WgXcQ")
+                    .linkVideoDayThu("https://www.youtube.com/embed/FxWLzL3NdGc")
                     .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
                     .soDuVi(BigDecimal.valueOf(5000000))
                     .tenNganHang("MB Bank (Quân Đội)")
@@ -494,7 +494,7 @@ public class DataSeeder implements CommandLineRunner {
                 "https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&auto=format&fit=crop&q=80",
                 "Thạc sĩ Sư Phạm Toán - 7 năm KN Luyện Thi",
                 "Tốt nghiệp thủ khoa ĐH Sư Phạm Hà Nội. Phương pháp giảng dạy trực quan, tư duy Casio và sơ đồ Mindmap.",
-                "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                "https://www.youtube.com/embed/FxWLzL3NdGc",
                 TrangThaiGiangVien.DA_DUYET, null, roleGiangVien);
         taoChungChiNeuChuaCo(hsNam, LoaiChungChi.BANG_DAI_HOC, "Bằng Cử Nhân Sư Phạm Toán Học", "Thủ khoa Xuất sắc", "ĐH Sư Phạm Hà Nội", LocalDate.of(2018, 6, 25), "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800", TrangThaiXacThuc.DA_XAC_THUC);
 
@@ -503,7 +503,7 @@ public class DataSeeder implements CommandLineRunner {
                 "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
                 "Thạc sĩ Ngôn ngữ - IELTS Overall 8.5",
                 "Giảng viên Hội đồng Anh với 6 năm kinh nghiệm, chuyên luyện Speaking & Writing band 7.0+ theo phương pháp phản xạ tự nhiên.",
-                "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                "https://www.youtube.com/embed/FxWLzL3NdGc",
                 TrangThaiGiangVien.DA_DUYET, null, roleGiangVien);
         taoChungChiNeuChuaCo(hsMaiAnh, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.5 Overall (L9.0, R9.0, W8.0, S8.0)", "British Council", LocalDate.of(2023, 4, 15), "/images/logo.png", TrangThaiXacThuc.DA_XAC_THUC);
 
@@ -526,7 +526,7 @@ public class DataSeeder implements CommandLineRunner {
                 "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
                 "Thạc Sĩ Hóa Học - 4 Năm Luyện Thi THPT & Chuyên Hóa",
                 "Tốt nghiệp Thạc sĩ ĐH Khoa học Tự nhiên. Có kinh nghiệm 4 năm bồi dưỡng học sinh giỏi Hóa cấp tỉnh và luyện thi THPT 9+. Mong muốn kết nối và mở các lớp kèm chuyên sâu.",
-                "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                "https://www.youtube.com/embed/FxWLzL3NdGc",
                 TrangThaiGiangVien.CHO_DUYET, null, roleHocVien != null ? roleHocVien : roleGiangVien);
         taoChungChiNeuChuaCo(hsBao, LoaiChungChi.BANG_DAI_HOC, "Bằng Cử Nhân Hóa Học Chính Quy", "Loại Giỏi", "ĐH Khoa Học Tự Nhiên - ĐHQG Hà Nội", LocalDate.of(2020, 7, 10), "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800", TrangThaiXacThuc.CHO_XAC_THUC);
         taoChungChiNeuChuaCo(hsBao, LoaiChungChi.CHUNG_CHI_SU_PHAM, "Chứng Chỉ Nghiệp Vụ Sư Phạm Giảng Dạy", "Xuất sắc", "ĐH Sư Phạm Hà Nội", LocalDate.of(2021, 3, 20), "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800", TrangThaiXacThuc.CHO_XAC_THUC);
@@ -536,7 +536,7 @@ public class DataSeeder implements CommandLineRunner {
                 "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
                 "Cử Nhân Sư Phạm Anh - IELTS Overall 8.0",
                 "Chuyên luyện thi IELTS cấp tốc cho học sinh THPT chuẩn bị xét tuyển đại học. Tận tâm, lộ trình cá nhân hóa và phương pháp mở rộng từ vựng Collocation sinh động.",
-                "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                "https://www.youtube.com/embed/FxWLzL3NdGc",
                 TrangThaiGiangVien.CHO_DUYET, null, roleHocVien != null ? roleHocVien : roleGiangVien);
         taoChungChiNeuChuaCo(hsThao, LoaiChungChi.IELTS, "IELTS Academic Test Report Form", "Band 8.0 (L8.5, R8.5, W7.5, S7.5)", "IDP Education", LocalDate.of(2024, 2, 28), "/images/logo.png", TrangThaiXacThuc.CHO_XAC_THUC);
 
@@ -780,7 +780,7 @@ public class DataSeeder implements CommandLineRunner {
         baiHocRepository.save(BaiHoc.builder()
                 .chuongHoc(c1)
                 .tieuDeBaiHoc("Bài 1: Giới thiệu khóa học & Phương pháp học hiệu quả")
-                .linkVideo("https://www.youtube.com/embed/dQw4w9WgXcQ")
+                .linkVideo("https://www.youtube.com/embed/FxWLzL3NdGc")
                 .thoiLuongGiay(600)
                 .choPhepHocThu(true)
                 .thuTuSapXep(1)
@@ -789,7 +789,7 @@ public class DataSeeder implements CommandLineRunner {
         baiHocRepository.save(BaiHoc.builder()
                 .chuongHoc(c1)
                 .tieuDeBaiHoc("Bài 2: Đánh giá năng lực đầu vào & Kế hoạch ôn tập")
-                .linkVideo("https://www.youtube.com/embed/dQw4w9WgXcQ")
+                .linkVideo("https://www.youtube.com/embed/FxWLzL3NdGc")
                 .thoiLuongGiay(900)
                 .choPhepHocThu(true)
                 .thuTuSapXep(2)

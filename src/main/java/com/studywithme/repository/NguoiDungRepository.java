@@ -32,5 +32,11 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, Long> {
 
     Page<NguoiDung> findByHoTenContainingIgnoreCaseOrEmailContainingIgnoreCase(String hoTen, String email, Pageable pageable);
     List<NguoiDung> findTop5ByOrderByNgayTaoDesc();
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"danhSachVaiTro"})
     List<NguoiDung> findAllByOrderByNgayTaoDesc();
+
+    boolean existsByAnhDaiDien(String anhDaiDien);
+
+    boolean existsByAnhDaiDienAndIdNot(String anhDaiDien, Long id);
 }

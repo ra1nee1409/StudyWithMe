@@ -11,6 +11,7 @@ import com.studywithme.entity.LichDayGiaSu;
 import com.studywithme.entity.LichSuViTien;
 import com.studywithme.entity.NguoiDung;
 import com.studywithme.entity.enums.admin.LoaiGiaoDichVi;
+import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
 import com.studywithme.entity.enums.giaovien.TrangThaiLichDay;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.entity.enums.shared.LoaiThongBao;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.payos.PayOS;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
 import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
 
 import java.math.BigDecimal;
@@ -63,15 +65,21 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Value("${app.payment.demo-enabled:false}")
     private boolean demoPaymentEnabled;
 
+    private static final BigDecimal MIN_HOC_PHI_1K1_VND = BigDecimal.valueOf(1000);
+
     @Override
     @Transactional
     public DatLich1k1 taoYeuCauDatLich(Long hocVienId, DatCaHoc1k1Request request) {
-        NguoiDung hocVien = nguoiDungRepository.findById(hocVienId)
+        NguoiDung hocVien = nguoiDungRepository.findByIdForUpdate(hocVienId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học viên ID: " + hocVienId));
 
         HoSoGiangVien giangVien = hoSoGiangVienRepository.findByIdForUpdate(request.getGiangVienId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Không tìm thấy gia sư ID: " + request.getGiangVienId()));
+
+        if (giangVien.getTrangThaiDuyet() != TrangThaiGiangVien.DA_DUYET) {
+            throw new IllegalArgumentException("Gia sư hiện chưa được duyệt hoặc đang tạm khóa, không thể đặt lịch!");
+        }
 
         if (giangVien.getNguoiDung() != null && giangVien.getNguoiDung().getId().equals(hocVienId)) {
             throw new IllegalArgumentException("Gia sư không thể tự đặt lịch kèm học cho chính mình!");
@@ -148,10 +156,29 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                     .multiply(BigDecimal.valueOf(durationMinutes))
                     .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
         } else {
-            hocPhi = request.getHocPhiCaHoc() != null ? request.getHocPhiCaHoc() : BigDecimal.ZERO;
+            BigDecimal rawFee = request.getHocPhiCaHoc() != null
+                    ? request.getHocPhiCaHoc().setScale(0, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            BigDecimal minTutorHourly = lichDayGiaSuRepository
+                    .findByGiangVienIdAndTrangThaiOrderByGioBatDauAsc(giangVien.getId(), TrangThaiLichDay.CON_TRONG)
+                    .stream()
+                    .map(LichDayGiaSu::getHocPhiMoiGio)
+                    .filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
+                    .min(BigDecimal::compareTo)
+                    .orElse(null);
+            if (minTutorHourly != null) {
+                BigDecimal minSessionFee = minTutorHourly
+                        .multiply(BigDecimal.valueOf(durationMinutes))
+                        .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
+                if (rawFee.compareTo(minSessionFee) < 0) {
+                    throw new IllegalArgumentException(
+                            "Học phí ca học không được thấp hơn mức tối thiểu của gia sư (" + minSessionFee.toPlainString() + "đ)!");
+                }
+            }
+            hocPhi = rawFee;
         }
-        if (hocPhi.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Học phí ca học phải lớn hơn 0!");
+        if (hocPhi.compareTo(MIN_HOC_PHI_1K1_VND) < 0) {
+            throw new IllegalArgumentException("Học phí ca học phải từ 1.000đ trở lên!");
         }
 
         BigDecimal tyLeSan = cauHinhHeThongService.layTyLeHoaHongSan();
@@ -303,8 +330,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             return khoiTaoQuanHe(caHoc);
         }
 
-        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
-                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
+        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN) {
             throw new IllegalStateException("Không thể xác nhận ký quỹ cho ca học ở trạng thái: " + caHoc.getTrangThai().getMoTa());
         }
 
@@ -338,28 +364,41 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     @Override
     @Transactional
     public String taoLinkThanhToanPayOs(Long hocVienId, Long datLichId, String baseUrl) {
-        DatLich1k1 caHoc = datLich1k1Repository.findById(datLichId)
+        DatLich1k1 caHoc = datLich1k1Repository.findByIdForUpdate(datLichId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca học ID: " + datLichId));
 
         if (!caHoc.getHocVien().getId().equals(hocVienId)) {
             throw new AccessDeniedException("Bạn không có quyền thanh toán cho ca học này!");
         }
 
-        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
-                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
+        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN) {
             throw new IllegalArgumentException(
-                    "Ca học này không ở trạng thái cần thanh toán (hiện tại: " + caHoc.getTrangThai().getMoTa() + ")!");
+                    "Ca học phải được gia sư chấp nhận và ở trạng thái chờ thanh toán (hiện tại: " + caHoc.getTrangThai().getMoTa() + ")!");
         }
 
-        if (caHoc.getHocPhiCaHoc() == null || caHoc.getHocPhiCaHoc().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Học phí ca học phải lớn hơn 0 để tạo liên kết thanh toán PayOS!");
+        if (caHoc.getHocPhiCaHoc() == null || caHoc.getHocPhiCaHoc().compareTo(MIN_HOC_PHI_1K1_VND) < 0) {
+            throw new IllegalArgumentException("Học phí ca học phải từ 1.000đ trở lên để tạo liên kết thanh toán PayOS!");
+        }
+
+        if (caHoc.getOrderCodePayos() != null) {
+            try {
+                PaymentLink existingLink = payOS.paymentRequests().get(caHoc.getOrderCodePayos());
+                if (existingLink != null && existingLink.getStatus() != null
+                        && "PAID".equalsIgnoreCase(existingLink.getStatus().name())) {
+                    throw new IllegalStateException("Ca học này đã được thanh toán trên PayOS, hệ thống đang đồng bộ trạng thái.");
+                }
+            } catch (IllegalStateException ise) {
+                throw ise;
+            } catch (Exception ignored) {
+                // Nếu không truy vấn được link cũ trên PayOS (hết hạn/demo), tiếp tục tạo mã mới
+            }
         }
 
         long orderCode = PayOsServiceImpl.nextOrderCode();
         caHoc.setOrderCodePayos(orderCode);
         datLich1k1Repository.save(caHoc);
 
-        long amount = caHoc.getHocPhiCaHoc().longValue();
+        long amount = caHoc.getHocPhiCaHoc().setScale(0, RoundingMode.HALF_UP).longValue();
         String description = "KY QUY CA " + caHoc.getId();
         if (description.length() > 25) {
             description = description.substring(0, 25);

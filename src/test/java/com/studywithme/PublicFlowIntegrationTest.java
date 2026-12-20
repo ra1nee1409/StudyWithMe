@@ -92,7 +92,8 @@ class PublicFlowIntegrationTest {
     void testTrangDangKy() throws Exception {
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("register"));
+                .andExpect(view().name("login"))
+                .andExpect(model().attribute("initialMode", "register"));
     }
 
     @Test

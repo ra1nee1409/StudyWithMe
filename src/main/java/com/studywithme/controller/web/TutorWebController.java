@@ -12,8 +12,10 @@ import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LichSuViTien;
 import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.YeuCauRutTien;
 import com.studywithme.entity.enums.admin.LoaiGiaoDichVi;
 import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
+import com.studywithme.entity.enums.admin.TrangThaiRutTien;
 import com.studywithme.entity.enums.giaovien.LoaiLichDay;
 import com.studywithme.entity.enums.giaovien.ThuTrongTuan;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
@@ -25,6 +27,7 @@ import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.LichSuViTienRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.repository.YeuCauRutTienRepository;
 import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.FileStorageService;
 import com.studywithme.service.LichDayGiaSuService;
@@ -71,7 +74,9 @@ public class TutorWebController {
     private final LichDayGiaSuService lichDayGiaSuService;
     private final DatLich1k1Service datLich1k1Service;
     private final DatLich1k1Repository datLich1k1Repository;
+    private final YeuCauRutTienRepository yeuCauRutTienRepository;
     private final PaymentService paymentService;
+    private final com.studywithme.security.JwtTokenProvider jwtTokenProvider;
 
     private static final Locale LOCALE_VN = Locale.of("vi", "VN");
 
@@ -106,10 +111,12 @@ public class TutorWebController {
                         ? currentUser.getHoTen() : currentUser.getEmail();
                 hoSo = hoSoGiangVienRepository.findByNguoiDungId(currentUser.getId()).orElse(null);
                 if (hoSo != null) {
-                    tongLopHoc = lopHocTrucTuyenRepository.countByGiangVienId(hoSo.getId())
-                            + datLich1k1Repository.countByGiangVienId(hoSo.getId());
-                    tongHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(hoSo.getId())
-                            + datLich1k1Repository.countByGiangVienId(hoSo.getId());
+                    long active1k1Count = datLich1k1Repository.countByGiangVienIdAndTrangThaiIn(
+                            hoSo.getId(),
+                            List.of(TrangThaiDatLich.CHO_XAC_NHAN, TrangThaiDatLich.CHO_THANH_TOAN,
+                                    TrangThaiDatLich.DA_THANH_TOAN_KY_QUY, TrangThaiDatLich.DANG_DIEN_RA));
+                    tongLopHoc = lopHocTrucTuyenRepository.countByGiangVienId(hoSo.getId()) + active1k1Count;
+                    tongHocVien = dangKyLopHocRepository.countByLopHocGiangVienId(hoSo.getId()) + active1k1Count;
                     if (hoSo.getSoDuVi() != null) {
                         soDuVi = hoSo.getSoDuVi();
                     }
@@ -139,6 +146,7 @@ public class TutorWebController {
     public String classes(Model model, Principal principal) {
         Optional<HoSoGiangVien> hoSoOpt = resolveHoSo(model, principal);
         model.addAttribute("danhSachLop", hoSoOpt.map(hs -> lopHocTrucTuyenRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId())).orElseGet(ArrayList::new));
+        model.addAttribute("danhSachDanhMuc", danhMucRepository.findAllByOrderByThuTuHienThiAsc());
         return "tutor/classes";
     }
 
@@ -239,8 +247,17 @@ public class TutorWebController {
                 .filter(tien -> tien != null && tien.compareTo(BigDecimal.ZERO) > 0)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        BigDecimal tongDangChoRut = hoSoOpt
+                .map(hs -> yeuCauRutTienRepository.sumSoTienByGiangVienIdAndTrangThai(hs.getId(), TrangThaiRutTien.CHO_XU_LY))
+                .orElse(BigDecimal.ZERO);
+        List<YeuCauRutTien> danhSachYeuCauRut = hoSoOpt
+                .map(hs -> yeuCauRutTienRepository.findByGiangVienIdOrderByNgayTaoDesc(hs.getId()))
+                .orElseGet(ArrayList::new);
+
         model.addAttribute("danhSachGiaoDich", danhSachGiaoDich);
+        model.addAttribute("danhSachYeuCauRut", danhSachYeuCauRut);
         model.addAttribute("tongThuNhapFormat", NumberFormat.getInstance(LOCALE_VN).format(tongThuNhap));
+        model.addAttribute("tongDangChoRutFormat", NumberFormat.getInstance(LOCALE_VN).format(tongDangChoRut != null ? tongDangChoRut : BigDecimal.ZERO));
         return "tutor/wallet";
     }
 
@@ -270,10 +287,16 @@ public class TutorWebController {
     }
 
     @PostMapping({"/ho-so/doi-mat-khau", "/profile/doi-mat-khau"})
-    public String doiMatKhau(DoiMatKhauRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String doiMatKhau(DoiMatKhauRequest request, Principal principal,
+                             HttpServletRequest httpRequest, jakarta.servlet.http.HttpServletResponse httpResponse,
+                             RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         try {
             profileService.doiMatKhau(principal.getName(), request);
+            NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());
+            String freshToken = jwtTokenProvider.generateTokenFromUserPrincipal(com.studywithme.security.UserPrincipal.create(updated));
+            httpResponse.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE,
+                    jwtTokenProvider.buildAuthCookie(freshToken, httpRequest.isSecure()).toString());
             redirectAttributes.addFlashAttribute("passwordSuccessMessage", "Đổi mật khẩu thành công!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("passwordErrorMessage", e.getMessage());

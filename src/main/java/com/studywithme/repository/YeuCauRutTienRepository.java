@@ -42,4 +42,9 @@ public interface YeuCauRutTienRepository extends JpaRepository<YeuCauRutTien, Lo
 
     @Query("SELECT y.trangThai, COUNT(y), COALESCE(SUM(y.soTienRut), 0) FROM YeuCauRutTien y GROUP BY y.trangThai")
     List<Object[]> thongKeTheoTrangThai();
+
+    boolean existsByGiangVienIdAndTrangThai(Long giangVienId, TrangThaiRutTien trangThai);
+
+    @Query("SELECT COALESCE(SUM(y.soTienRut), 0) FROM YeuCauRutTien y WHERE y.giangVien.id = :gvId AND y.trangThai = :trangThai")
+    java.math.BigDecimal sumSoTienByGiangVienIdAndTrangThai(@Param("gvId") Long giangVienId, @Param("trangThai") TrangThaiRutTien trangThai);
 }

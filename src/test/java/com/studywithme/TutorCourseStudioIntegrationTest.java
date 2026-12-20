@@ -68,6 +68,9 @@ class TutorCourseStudioIntegrationTest {
         private BaiHocRepository baiHocRepository;
 
         @Autowired
+        private GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
+
+        @Autowired
         private PasswordEncoder passwordEncoder;
 
         private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
@@ -618,5 +621,62 @@ class TutorCourseStudioIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(editReq)))
                                 .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("10. Chặn xóa chương và bài học của khóa đã xuất bản và đã có học viên ghi danh")
+        void testChanXoaChuongVaBaiHocKhiKhoaHocDaCoHocVien() throws Exception {
+                String token = layToken(tutorEmail, rawPassword);
+                NguoiDung student = nguoiDungRepository.findByEmail(studentEmail).orElseThrow();
+
+                TaoKhoaHocRequest khReq = TaoKhoaHocRequest.builder()
+                                .tieuDe("Khóa Học Đã Có Học Viên")
+                                .danhMucId(testDanhMucId)
+                                .giaGoc(new BigDecimal("40000"))
+                                .build();
+                MvcResult khRes = mockMvc.perform(post("/api/giang-vien/khoa-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(khReq)))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Long khId = ((Number) JsonPath.read(khRes.getResponse().getContentAsString(), "$.data.id")).longValue();
+
+                MvcResult chapRes = mockMvc.perform(post("/api/giang-vien/khoa-hoc/" + khId + "/chuong-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(TaoChuongHocRequest.builder().tieuDeChuong("Chương 1").build())))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Long chapId = ((Number) JsonPath.read(chapRes.getResponse().getContentAsString(), "$.data.id")).longValue();
+
+                MvcResult lesRes = mockMvc.perform(post("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId + "/bai-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(TaoBaiHocRequest.builder()
+                                                .tieuDeBaiHoc("Bài 1")
+                                                .linkVideo("https://www.youtube.com/watch?v=abcd1234567")
+                                                .build())))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Long lesId = ((Number) JsonPath.read(lesRes.getResponse().getContentAsString(), "$.data.id")).longValue();
+
+                KhoaHoc kh = khoaHocRepository.findById(khId).orElseThrow();
+                kh.setTrangThai(TrangThaiKhoaHoc.DA_XUAT_BAN);
+                khoaHocRepository.save(kh);
+                ghiDanhKhoaHocRepository.save(GhiDanhKhoaHoc.builder()
+                                .nguoiDung(student)
+                                .khoaHoc(kh)
+                                .phanTramTienDo(0)
+                                .build());
+
+                // Chặn xóa bài học và xóa chương -> 400 Bad Request (IllegalStateException)
+                mockMvc.perform(delete("/api/giang-vien/khoa-hoc/bai-hoc/" + lesId)
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isBadRequest());
+
+                mockMvc.perform(delete("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId)
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isBadRequest());
         }
 }

@@ -43,20 +43,20 @@
                     <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs md:text-sm text-white/90 tabular-nums">
                         <div class="flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
                             <span class="material-symbols-outlined text-base text-amber-300">star</span>
-                            <span class="font-medium">5.0</span>
-                            <span class="text-white/70">(48 đánh giá)</span>
+                            <span class="font-medium" th:text="${avgRatingText != null ? avgRatingText : 'Mới'}">Mới</span>
+                            <span class="text-white/70" th:text="${reviewCount > 0 ? '(' + reviewCount + ' đánh giá)' : '(Chưa có đánh giá)'}">(Chưa có đánh giá)</span>
                         </div>
                         <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
                             <span class="material-symbols-outlined text-base">cast_for_education</span>
-                            <span class="font-medium text-white" th:text="${#lists.size(onlineClasses)}">2</span> lớp trực tuyến
+                            <span class="font-medium text-white" th:text="${#lists.size(onlineClasses)}">0</span> lớp trực tuyến
                         </div>
                         <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
                             <span class="material-symbols-outlined text-base">video_library</span>
-                            <span class="font-medium text-white" th:text="${#lists.size(courses)}">3</span> khóa học video
+                            <span class="font-medium text-white" th:text="${#lists.size(courses)}">0</span> khóa học video
                         </div>
                         <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
                             <span class="material-symbols-outlined text-base">group</span>
-                            <span class="font-medium text-white">450+</span> học viên đã học
+                            <span class="font-medium text-white" th:text="${totalStudents}">0</span> học viên đã học
                         </div>
                     </div>
                 </div>
@@ -329,43 +329,40 @@
                     </div>
                 </div>
 
-                <!-- 6. Đánh giá của học viên cũ -->
+                <!-- 6. Đánh giá của học viên cũ (Dữ liệu thật từ CSDL) -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-6 md:p-8 shadow-sm">
                     <h2 class="text-lg md:text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
                         <span class="material-symbols-outlined text-amber-500">reviews</span>
-                        <span>Đánh Giá Từ Phụ Huynh & Học Viên</span>
+                        <span>Đánh Giá Từ Học Viên</span>
+                        <span th:if="${reviewCount > 0}" class="text-xs font-semibold text-slate-500" th:text="'(' + ${reviewCount} + ')'"></span>
                     </h2>
 
-                    <div class="space-y-4">
-                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                            <div class="flex items-center justify-between mb-2">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-8 h-8 rounded-full bg-indigo-100 text-brand-700 font-bold flex items-center justify-center text-xs">NL</div>
-                                    <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Nguyễn Linh (Học sinh lớp 12)</h4>
-                                        <div class="text-[10px] text-slate-400">Đã học khóa Luyện thi THPT QG</div>
-                                    </div>
-                                </div>
-                                <div class="flex text-amber-400 text-xs">⭐⭐⭐⭐⭐</div>
-                            </div>
-                            <p class="text-xs text-slate-600 leading-relaxed">
-                                Thầy dạy cực kỳ nhiệt tình, các phương pháp bấm máy Casio và cách tư duy giải nhanh hình không gian giúp em tăng từ 6.5 lên 8.8 điểm thi thử! Rất khuyến khích các bạn theo học.
-                            </p>
-                        </div>
+                    <div th:if="${#lists.isEmpty(tutorReviews)}" class="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center">
+                        <span class="material-symbols-outlined text-3xl text-slate-400 mb-1">rate_review</span>
+                        <p class="text-xs font-semibold text-slate-700">Chưa có đánh giá nào cho gia sư này</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Đánh giá sẽ tự động hiển thị sau khi học viên hoàn thành ca học kèm 1-1.</p>
+                    </div>
 
-                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                    <div th:unless="${#lists.isEmpty(tutorReviews)}" class="space-y-4">
+                        <div th:each="rev : ${tutorReviews}" class="p-4 rounded-xl bg-slate-50 border border-slate-100">
                             <div class="flex items-center justify-between mb-2">
                                 <div class="flex items-center gap-2">
-                                    <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">TQ</div>
+                                    <div class="w-8 h-8 rounded-full bg-indigo-100 text-brand-700 font-bold flex items-center justify-center text-xs"
+                                         th:text="${rev.hocVien != null ? rev.hocVien.chuCaiDaiDien : 'H'}">H</div>
                                     <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Trần Quốc Hưng (Phụ huynh học sinh)</h4>
-                                        <div class="text-[10px] text-slate-400">Đăng ký lớp kèm 1-1</div>
+                                        <h4 class="text-xs font-bold text-slate-800"
+                                            th:text="${rev.hocVien != null ? rev.hocVien.tenHienThiNgan : 'Học viên StudyWithMe'}">Học viên</h4>
+                                        <div class="text-[10px] text-slate-400"
+                                             th:text="${rev.monHoc != null ? 'Ca học 1-1 • ' + rev.monHoc.tenDanhMuc : 'Ca học kèm 1-1'}">Ca học kèm 1-1</div>
                                     </div>
                                 </div>
-                                <div class="flex text-amber-400 text-xs">⭐⭐⭐⭐⭐</div>
+                                <div class="flex items-center gap-0.5 text-amber-500 text-xs font-bold">
+                                    <span th:text="${rev.danhGiaSao}">5</span>
+                                    <span class="material-symbols-outlined text-sm">star</span>
+                                </div>
                             </div>
-                            <p class="text-xs text-slate-600 leading-relaxed">
-                                Gia sư rất đúng giờ, có báo cáo kết quả và tình hình học tập của con sau mỗi buổi. Cháu tiến bộ rõ rệt và tự tin làm bài tập hơn hẳn.
+                            <p class="text-xs text-slate-600 leading-relaxed"
+                               th:text="${rev.nhanXetHocVien != null and !rev.nhanXetHocVien.isBlank() ? rev.nhanXetHocVien : 'Học viên đã đánh giá hài lòng về buổi học.'}">
                             </p>
                         </div>
                     </div>
@@ -383,7 +380,12 @@
                             <span class="material-symbols-outlined text-xs">school</span> Lớp Kèm Trực Tuyến 1-1 & Nhóm
                         </span>
                         <div class="text-xs text-slate-400">Học phí chỉ từ</div>
-                        <div class="text-2xl md:text-3xl font-extrabold text-brand-700 mt-1">30.000 đ <span class="text-xs font-normal text-slate-500">/ giờ</span></div>
+                        <div class="text-2xl md:text-3xl font-extrabold text-brand-700 mt-1" th:if="${minHourlyFeeFormat != null}">
+                            <span th:text="${minHourlyFeeFormat}">30.000 đ</span> <span class="text-xs font-normal text-slate-500">/ giờ</span>
+                        </div>
+                        <div class="text-xl font-bold text-brand-700 mt-1" th:if="${minHourlyFeeFormat == null}">
+                            Thỏa thuận theo ca
+                        </div>
                     </div>
 
                     <!-- Booking & Chat Actions -->
@@ -399,13 +401,6 @@
                                 class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm rounded-xl shadow-md transition duration-200 flex items-center justify-center gap-2">
                             <span class="material-symbols-outlined text-base">chat</span>
                             <span>Nhắn Tin Tư Vấn Trực Tiếp 1-1</span>
-                        </button>
-
-                        <button type="button" 
-                                onclick="openRegisterModal('Đăng ký tư vấn học kèm 1-kèm-1', 'Thỏa thuận theo buổi')"
-                                class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2">
-                            <span class="material-symbols-outlined text-base">support_agent</span>
-                            <span>Yêu Cầu Ban Cố Vấn Gọi Lại</span>
                         </button>
                     </div>
 

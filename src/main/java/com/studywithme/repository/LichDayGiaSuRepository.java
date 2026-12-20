@@ -43,4 +43,9 @@ public interface LichDayGiaSuRepository extends JpaRepository<LichDayGiaSu, Long
             LocalTime gioBatDau,
             Long excludedId
     );
+
+    java.util.List<LichDayGiaSu> findByGiangVienIdInAndTrangThaiOrderByThuTrongTuanAscGioBatDauAsc(
+            java.util.Collection<Long> giangVienIds,
+            TrangThaiLichDay trangThai
+    );
 }

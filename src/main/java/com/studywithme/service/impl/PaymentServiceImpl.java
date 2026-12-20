@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.payos.model.v2.paymentRequests.PaymentLink;
 
 import java.math.BigDecimal;
@@ -52,6 +53,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     private final DatLich1k1Repository datLich1k1Repository;
     private final PayOsService payOsService;
+    private final TransactionTemplate transactionTemplate;
 
     @Override
     @Transactional
@@ -161,8 +163,19 @@ public class PaymentServiceImpl implements PaymentService {
         return response;
     }
 
+    private record CallbackSnapshot(
+            boolean is1k1,
+            Long entityId,
+            String code,
+            BigDecimal amount,
+            String maGiaoDich,
+            LocalDateTime paidAt,
+            List<String> items,
+            boolean alreadyPaid,
+            boolean canPay,
+            String currentStatusName) {}
+
     @Override
-    @Transactional
     public PaymentResultDto xuLyPayOsCallback(Long orderCode) {
         if (orderCode == null) {
             return PaymentResultDto.builder()
@@ -172,12 +185,44 @@ public class PaymentServiceImpl implements PaymentService {
                     .build();
         }
 
-        DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
-        if (donHang == null) {
+        // Đọc snapshot trong giao dịch ngắn trước khi gọi HTTP sang PayOS (tránh giữ transaction & cache cấp 1 làm cũ dữ liệu)
+        CallbackSnapshot snap = transactionTemplate.execute(status -> {
+            DonHang donHang = donHangRepository.findByOrderCodePayos(orderCode).orElse(null);
+            if (donHang != null) {
+                List<String> titles = resolveItemTitles(chiTietDonHangRepository.findByDonHangId(donHang.getId()));
+                return new CallbackSnapshot(
+                        false,
+                        donHang.getId(),
+                        donHang.getMaDonHang(),
+                        donHang.getTongTienThanhToan(),
+                        donHang.getMaGiaoDichPayos(),
+                        donHang.getNgayThanhToan(),
+                        titles,
+                        donHang.getTrangThaiThanhToan() == TrangThaiThanhToan.DA_THANH_TOAN,
+                        donHang.getTrangThaiThanhToan() == TrangThaiThanhToan.CHO_THANH_TOAN,
+                        donHang.getTrangThaiThanhToan().name());
+            }
             DatLich1k1 caHoc = datLich1k1Repository.findByOrderCodePayos(orderCode).orElse(null);
             if (caHoc != null) {
-                return xuLyPayOsCallback1k1(caHoc, orderCode);
+                String title = "Ca học 1-1" + (caHoc.getGiangVien() != null && caHoc.getGiangVien().getNguoiDung() != null
+                        ? " với " + caHoc.getGiangVien().getNguoiDung().getHoTen()
+                        : "");
+                return new CallbackSnapshot(
+                        true,
+                        caHoc.getId(),
+                        caHoc.getMaDatLich(),
+                        caHoc.getHocPhiCaHoc(),
+                        caHoc.getMaGiaoDichPayos(),
+                        LocalDateTime.now(),
+                        List.of(title),
+                        caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY,
+                        caHoc.getTrangThai() == TrangThaiDatLich.CHO_THANH_TOAN,
+                        caHoc.getTrangThai().name());
             }
+            return null;
+        });
+
+        if (snap == null) {
             return PaymentResultDto.builder()
                     .thanhCong(false)
                     .maLoi("ORDER_NOT_FOUND")
@@ -185,78 +230,65 @@ public class PaymentServiceImpl implements PaymentService {
                     .build();
         }
 
-        List<String> tenKhoaHocs = resolveItemTitles(chiTietDonHangRepository.findByDonHangId(donHang.getId()));
-
-        // 1. Nếu đã được thanh toán qua Webhook trước đó
-        if (donHang.getTrangThaiThanhToan() == TrangThaiThanhToan.DA_THANH_TOAN) {
+        if (snap.alreadyPaid()) {
             return buildSuccessResult(
-                    donHang.getMaDonHang(),
-                    donHang.getMaGiaoDichPayos() != null ? donHang.getMaGiaoDichPayos() : String.valueOf(orderCode),
-                    donHang.getTongTienThanhToan(),
-                    donHang.getNgayThanhToan() != null ? donHang.getNgayThanhToan() : LocalDateTime.now(),
-                    tenKhoaHocs,
-                    "Thanh toán đơn hàng qua VietQR payOS thành công.");
+                    snap.code(),
+                    snap.maGiaoDich() != null ? snap.maGiaoDich() : String.valueOf(orderCode),
+                    snap.amount(),
+                    snap.paidAt() != null ? snap.paidAt() : LocalDateTime.now(),
+                    snap.items(),
+                    snap.is1k1()
+                            ? "Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!"
+                            : "Thanh toán đơn hàng qua VietQR payOS thành công.");
         }
 
-        if (donHang.getTrangThaiThanhToan() != TrangThaiThanhToan.CHO_THANH_TOAN) {
-            return buildFailureResult(donHang.getMaDonHang(), donHang.getTrangThaiThanhToan().name(),
-                    "Đơn hàng đã bị hủy hoặc không ở trạng thái chờ thanh toán.", donHang.getTongTienThanhToan());
+        if (!snap.canPay()) {
+            return buildFailureResult(
+                    snap.code(),
+                    snap.currentStatusName(),
+                    snap.is1k1()
+                            ? "Ca học đã bị hủy hoặc không ở trạng thái chờ thanh toán."
+                            : "Đơn hàng đã bị hủy hoặc không ở trạng thái chờ thanh toán.",
+                    snap.amount());
         }
 
-        // 2. Nếu chưa, tra cứu trực tiếp trạng thái đơn hàng từ payOS Server
-        final DonHang targetOrder = donHang;
         return verifyPayOsOrderFromServer(
                 orderCode,
-                donHang.getMaDonHang(),
-                donHang.getTongTienThanhToan(),
-                tenKhoaHocs,
-                "Thanh toán đơn hàng qua VietQR payOS thành công.",
-                "Số tiền đã thanh toán trên PayOS chưa đủ tổng giá trị đơn hàng.",
-                "Không thể kích hoạt đơn hàng. Vui lòng liên hệ hỗ trợ.",
-                "Giao dịch đã bị hủy hoặc hết hạn trên cổng thanh toán VietQR payOS.",
-                "Giao dịch đang chờ thanh toán hoặc chưa hoàn tất chuyển khoản.",
-                () -> {
-                    targetOrder.setTrangThaiThanhToan(TrangThaiThanhToan.DA_HUY);
-                    donHangRepository.save(targetOrder);
-                });
+                snap.code(),
+                snap.amount(),
+                snap.items(),
+                snap.is1k1() ? "Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!" : "Thanh toán đơn hàng qua VietQR payOS thành công.",
+                snap.is1k1() ? "Số tiền đã thanh toán trên PayOS chưa đủ học phí ca học." : "Số tiền đã thanh toán trên PayOS chưa đủ tổng giá trị đơn hàng.",
+                snap.is1k1() ? "Không thể kích hoạt ký quỹ ca học. Vui lòng liên hệ hỗ trợ." : "Không thể kích hoạt đơn hàng. Vui lòng liên hệ hỗ trợ.",
+                snap.is1k1() ? "Giao dịch ký quỹ đã bị hủy hoặc hết hạn trên cổng VietQR payOS." : "Giao dịch đã bị hủy hoặc hết hạn trên cổng thanh toán VietQR payOS.",
+                snap.is1k1() ? "Giao dịch ký quỹ đang chờ thanh toán hoặc chưa hoàn tất chuyển khoản." : "Giao dịch đang chờ thanh toán hoặc chưa hoàn tất chuyển khoản.",
+                snap.is1k1()
+                        ? () -> xoaOrderCode1k1NeuConCho(snap.entityId(), orderCode)
+                        : () -> huyDonHangNeuConCho(snap.entityId(), orderCode));
     }
 
-    private PaymentResultDto xuLyPayOsCallback1k1(DatLich1k1 caHoc, Long orderCode) {
-        String title = "Ca học 1-1" + (caHoc.getGiangVien() != null && caHoc.getGiangVien().getNguoiDung() != null
-                ? " với " + caHoc.getGiangVien().getNguoiDung().getHoTen()
-                : "");
-        List<String> items = List.of(title);
+    private void huyDonHangNeuConCho(Long donHangId, Long expectedOrderCode) {
+        transactionTemplate.executeWithoutResult(status ->
+                donHangRepository.findByOrderCodePayosForUpdate(expectedOrderCode).ifPresent(fresh -> {
+                    if (fresh.getId().equals(donHangId)
+                            && fresh.getTrangThaiThanhToan() == TrangThaiThanhToan.CHO_THANH_TOAN) {
+                        fresh.setTrangThaiThanhToan(TrangThaiThanhToan.DA_HUY);
+                        donHangRepository.save(fresh);
+                    }
+                })
+        );
+    }
 
-        if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
-            return buildSuccessResult(
-                    caHoc.getMaDatLich(),
-                    caHoc.getMaGiaoDichPayos() != null ? caHoc.getMaGiaoDichPayos() : String.valueOf(orderCode),
-                    caHoc.getHocPhiCaHoc(),
-                    LocalDateTime.now(),
-                    items,
-                    "Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!");
-        }
-
-        if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
-                && caHoc.getTrangThai() != TrangThaiDatLich.CHO_XAC_NHAN) {
-            return buildFailureResult(caHoc.getMaDatLich(), caHoc.getTrangThai().name(),
-                    "Ca học đã bị hủy hoặc không ở trạng thái chờ thanh toán.", caHoc.getHocPhiCaHoc());
-        }
-
-        return verifyPayOsOrderFromServer(
-                orderCode,
-                caHoc.getMaDatLich(),
-                caHoc.getHocPhiCaHoc(),
-                items,
-                "Thanh toán ký quỹ ca học 1-1 qua VietQR payOS thành công!",
-                "Số tiền đã thanh toán trên PayOS chưa đủ học phí ca học.",
-                "Không thể kích hoạt ký quỹ ca học. Vui lòng liên hệ hỗ trợ.",
-                "Giao dịch ký quỹ đã bị hủy hoặc hết hạn trên cổng VietQR payOS.",
-                "Giao dịch ký quỹ đang chờ thanh toán hoặc chưa hoàn tất chuyển khoản.",
-                () -> {
-                    caHoc.setOrderCodePayos(null);
-                    datLich1k1Repository.save(caHoc);
-                });
+    private void xoaOrderCode1k1NeuConCho(Long caHocId, Long expectedOrderCode) {
+        transactionTemplate.executeWithoutResult(status ->
+                datLich1k1Repository.findByIdForUpdate(caHocId).ifPresent(fresh -> {
+                    if (fresh.getTrangThai() == TrangThaiDatLich.CHO_THANH_TOAN
+                            && Objects.equals(fresh.getOrderCodePayos(), expectedOrderCode)) {
+                        fresh.setOrderCodePayos(null);
+                        datLich1k1Repository.save(fresh);
+                    }
+                })
+        );
     }
 
     @Override
@@ -279,10 +311,7 @@ public class PaymentServiceImpl implements PaymentService {
                 DonHang::getOrderCodePayos,
                 DonHang::getTongTienThanhToan,
                 DonHang::getMaDonHang,
-                dh -> {
-                    dh.setTrangThaiThanhToan(TrangThaiThanhToan.DA_HUY);
-                    donHangRepository.save(dh);
-                },
+                dh -> huyDonHangNeuConCho(dh.getId(), dh.getOrderCodePayos()),
                 "đơn");
     }
 
@@ -292,8 +321,8 @@ public class PaymentServiceImpl implements PaymentService {
             return 0;
         }
         return dongBoDanhSachCaHoc1k1(datLich1k1Repository
-                .findTop5ByHocVienIdAndTrangThaiInAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
-                        hocVienId, List.of(TrangThaiDatLich.CHO_THANH_TOAN, TrangThaiDatLich.CHO_XAC_NHAN)));
+                .findTop5ByHocVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+                        hocVienId, TrangThaiDatLich.CHO_THANH_TOAN));
     }
 
     @Override
@@ -302,8 +331,8 @@ public class PaymentServiceImpl implements PaymentService {
             return 0;
         }
         return dongBoDanhSachCaHoc1k1(datLich1k1Repository
-                .findTop5ByGiangVienIdAndTrangThaiInAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
-                        giangVienId, List.of(TrangThaiDatLich.CHO_THANH_TOAN, TrangThaiDatLich.CHO_XAC_NHAN)));
+                .findTop5ByGiangVienIdAndTrangThaiAndOrderCodePayosIsNotNullOrderByNgayTaoDesc(
+                        giangVienId, TrangThaiDatLich.CHO_THANH_TOAN));
     }
 
     private int dongBoDanhSachCaHoc1k1(List<DatLich1k1> pendingSessions) {
@@ -312,10 +341,7 @@ public class PaymentServiceImpl implements PaymentService {
                 DatLich1k1::getOrderCodePayos,
                 DatLich1k1::getHocPhiCaHoc,
                 DatLich1k1::getMaDatLich,
-                caHoc -> {
-                    caHoc.setOrderCodePayos(null);
-                    datLich1k1Repository.save(caHoc);
-                },
+                caHoc -> xoaOrderCode1k1NeuConCho(caHoc.getId(), caHoc.getOrderCodePayos()),
                 "ca học 1-1");
     }
 

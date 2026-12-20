@@ -4,6 +4,7 @@ import com.studywithme.dto.request.DangKyRequest;
 import com.studywithme.dto.request.DangNhapRequest;
 import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.response.JwtAuthResponse;
+import com.studywithme.security.JwtTokenProvider;
 import com.studywithme.security.UserPrincipal;
 import com.studywithme.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,9 +31,11 @@ public class AuthController {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,63}$");
 
     private final AuthService authService;
+    private final JwtTokenProvider jwtTokenProvider;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, JwtTokenProvider jwtTokenProvider) {
         this.authService = authService;
+        this.jwtTokenProvider = jwtTokenProvider;
     }
 
     @PostMapping("/dang-nhap")
@@ -54,6 +57,10 @@ public class AuthController {
 
     @PostMapping("/dang-xuat")
     public ResponseEntity<ApiResponse<String>> dangXuat(HttpServletRequest httpRequest) {
+        String token = extractToken(httpRequest);
+        if (token != null) {
+            jwtTokenProvider.revokeToken(token);
+        }
         ResponseCookie clearCookie = ResponseCookie.from("studywithme_token", "")
                 .httpOnly(true)
                 .secure(httpRequest.isSecure())
@@ -64,6 +71,22 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, clearCookie.toString())
                 .body(ApiResponse.success("Đăng xuất thành công", null));
+    }
+
+    private static String extractToken(HttpServletRequest request) {
+        String bearer = request.getHeader("Authorization");
+        if (bearer != null && bearer.startsWith("Bearer ") && bearer.length() > 7) {
+            return bearer.substring(7).trim();
+        }
+        if (request.getCookies() != null) {
+            for (jakarta.servlet.http.Cookie c : request.getCookies()) {
+                if (("studywithme_token".equals(c.getName()) || "token".equals(c.getName()))
+                        && c.getValue() != null && !c.getValue().isBlank()) {
+                    return c.getValue().trim();
+                }
+            }
+        }
+        return null;
     }
 
     @PostMapping("/dang-ky")

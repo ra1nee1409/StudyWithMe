@@ -388,6 +388,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
         String hoTen = "N/A";
         String email = "N/A";
         String soDienThoai = "N/A";
+        String anhDaiDien = null;
         BigDecimal soDuHienTai = BigDecimal.ZERO;
 
         if (yc.getGiangVien() != null) {
@@ -396,6 +397,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
                 hoTen = yc.getGiangVien().getNguoiDung().getHoTen();
                 email = yc.getGiangVien().getNguoiDung().getEmail();
                 soDienThoai = yc.getGiangVien().getNguoiDung().getSoDienThoai();
+                anhDaiDien = yc.getGiangVien().getNguoiDung().getAnhDaiDien();
             }
         }
 
@@ -405,6 +407,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
                 .tenGiangVien(hoTen)
                 .emailGiangVien(email)
                 .soDienThoai(soDienThoai)
+                .anhDaiDien(anhDaiDien)
                 .soTienRut(yc.getSoTienRut())
                 .soDuViHienTai(soDuHienTai)
                 .tenNganHang(yc.getTenNganHang())

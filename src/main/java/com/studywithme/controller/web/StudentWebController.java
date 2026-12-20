@@ -66,6 +66,7 @@ public class StudentWebController {
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final PaymentService paymentService;
+    private final com.studywithme.security.JwtTokenProvider jwtTokenProvider;
 
     // Tái sử dụng currentUser đã nạp ở loadStudentCommonData để tránh truy vấn findByEmail lần 2 trên cùng request
     private Optional<NguoiDung> resolveCurrentUser(Model model, Principal principal) {
@@ -219,13 +220,37 @@ public class StudentWebController {
         List<DonHang> danhSachDonHang = userOpt
                 .map(u -> donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(u.getId()))
                 .orElseGet(ArrayList::new);
+        java.util.Set<Long> courseIds = new java.util.HashSet<>();
+        java.util.Set<Long> classIds = new java.util.HashSet<>();
+        for (DonHang dh : danhSachDonHang) {
+            if (dh.getDanhSachChiTiet() == null) continue;
+            for (ChiTietDonHang ct : dh.getDanhSachChiTiet()) {
+                if (ct.getSanPhamId() == null) continue;
+                if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) courseIds.add(ct.getSanPhamId());
+                else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) classIds.add(ct.getSanPhamId());
+            }
+        }
+        java.util.Map<Long, String> courseTitleMap = new java.util.HashMap<>();
+        if (!courseIds.isEmpty()) {
+            for (Object[] row : khoaHocRepository.findIdAndTieuDeByIdIn(courseIds)) {
+                courseTitleMap.put(((Number) row[0]).longValue(), (String) row[1]);
+            }
+        }
+        java.util.Map<Long, String> classTitleMap = new java.util.HashMap<>();
+        if (!classIds.isEmpty()) {
+            for (Object[] row : lopHocTrucTuyenRepository.findIdAndTieuDeByIdIn(classIds)) {
+                classTitleMap.put(((Number) row[0]).longValue(), (String) row[1]);
+            }
+        }
         for (DonHang dh : danhSachDonHang) {
             if (dh.getDanhSachChiTiet() == null) continue;
             for (ChiTietDonHang ct : dh.getDanhSachChiTiet()) {
                 if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
-                    khoaHocRepository.findById(ct.getSanPhamId()).ifPresent(kh -> ct.setTenSanPham(kh.getTieuDe()));
+                    String title = courseTitleMap.get(ct.getSanPhamId());
+                    if (title != null) ct.setTenSanPham(title);
                 } else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) {
-                    lopHocTrucTuyenRepository.findById(ct.getSanPhamId()).ifPresent(lh -> ct.setTenSanPham(lh.getTieuDeLop()));
+                    String title = classTitleMap.get(ct.getSanPhamId());
+                    if (title != null) ct.setTenSanPham(title);
                 }
             }
         }
@@ -271,7 +296,9 @@ public class StudentWebController {
     }
 
     @PostMapping({"/ho-so/doi-mat-khau", "/profile/doi-mat-khau"})
-    public String doiMatKhau(@Valid DoiMatKhauRequest request, BindingResult bindingResult, Principal principal, RedirectAttributes redirectAttributes) {
+    public String doiMatKhau(@Valid DoiMatKhauRequest request, BindingResult bindingResult, Principal principal,
+                             HttpServletRequest httpRequest, jakarta.servlet.http.HttpServletResponse httpResponse,
+                             RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         if (bindingResult.hasErrors()) {
             String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
@@ -280,6 +307,10 @@ public class StudentWebController {
         }
         try {
             profileService.doiMatKhau(principal.getName(), request);
+            NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());
+            String freshToken = jwtTokenProvider.generateTokenFromUserPrincipal(com.studywithme.security.UserPrincipal.create(updated));
+            httpResponse.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE,
+                    jwtTokenProvider.buildAuthCookie(freshToken, httpRequest.isSecure()).toString());
             redirectAttributes.addFlashAttribute("passwordSuccessMessage", "Đổi mật khẩu thành công!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("passwordErrorMessage", e.getMessage());

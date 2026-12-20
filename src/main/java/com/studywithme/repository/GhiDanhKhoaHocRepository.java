@@ -20,4 +20,8 @@ public interface GhiDanhKhoaHocRepository extends JpaRepository<GhiDanhKhoaHoc, 
     List<GhiDanhKhoaHoc> findByNguoiDungIdOrderByNgayGhiDanhDesc(Long nguoiDungId);
 
     long countByNguoiDungId(Long nguoiDungId);
+
+    boolean existsByKhoaHocGiangVienId(Long giangVienId);
+
+    boolean existsByKhoaHocId(Long khoaHocId);
 }

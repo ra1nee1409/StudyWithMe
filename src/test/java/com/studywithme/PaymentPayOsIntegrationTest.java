@@ -635,7 +635,7 @@ class PaymentPayOsIntegrationTest {
                 .thoiGianBatDau(java.time.LocalDateTime.now().plusDays(2).withHour(19).withMinute(0))
                 .thoiGianKetThuc(java.time.LocalDateTime.now().plusDays(2).withHour(20).withMinute(30))
                 .hocPhiCaHoc(BigDecimal.valueOf(30000))
-                .trangThai(TrangThaiDatLich.CHO_XAC_NHAN)
+                .trangThai(TrangThaiDatLich.CHO_THANH_TOAN)
                 .orderCodePayos(orderCode)
                 .build());
 

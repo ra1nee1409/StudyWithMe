@@ -9,9 +9,13 @@ import com.studywithme.entity.BannerQuangCao;
 import com.studywithme.entity.ChuongHoc;
 import com.studywithme.entity.HoSoGiangVien;
 import com.studywithme.entity.KhoaHoc;
+import com.studywithme.entity.LichDayGiaSu;
 import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
+import com.studywithme.entity.enums.giaovien.TrangThaiLichDay;
 import com.studywithme.repository.HoSoGiangVienRepository;
+import com.studywithme.repository.LichDayGiaSuRepository;
+import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.service.BannerService;
 import com.studywithme.service.DanhMucService;
 import com.studywithme.service.GiaSuService;
@@ -41,17 +45,23 @@ public class PublicApiController {
 
     private final BannerService bannerService;
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
+    private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final LichDayGiaSuRepository lichDayGiaSuRepository;
     private final DanhMucService danhMucService;
     private final KhoaHocService khoaHocService;
     private final GiaSuService giaSuService;
 
     public PublicApiController(BannerService bannerService,
                                HoSoGiangVienRepository hoSoGiangVienRepository,
+                               LopHocTrucTuyenRepository lopHocTrucTuyenRepository,
+                               LichDayGiaSuRepository lichDayGiaSuRepository,
                                DanhMucService danhMucService,
                                KhoaHocService khoaHocService,
                                GiaSuService giaSuService) {
         this.bannerService = bannerService;
         this.hoSoGiangVienRepository = hoSoGiangVienRepository;
+        this.lopHocTrucTuyenRepository = lopHocTrucTuyenRepository;
+        this.lichDayGiaSuRepository = lichDayGiaSuRepository;
         this.danhMucService = danhMucService;
         this.khoaHocService = khoaHocService;
         this.giaSuService = giaSuService;
@@ -123,6 +133,7 @@ public class PublicApiController {
     @GetMapping("/giang-vien/tieu-bieu")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> layGiangVienTieuBieu() {
         List<HoSoGiangVien> tutors = hoSoGiangVienRepository.findTop4ByTrangThaiDuyetOrderByNgayTaoDesc(TrangThaiGiangVien.DA_DUYET);
+        enrichTutorSummaries(tutors);
 
         List<Map<String, Object>> result = tutors.stream().map(t -> {
             Map<String, Object> map = new HashMap<>();
@@ -131,6 +142,9 @@ public class PublicApiController {
             map.put("anhDaiDien", t.getNguoiDung() != null ? t.getNguoiDung().getAnhDaiDien() : null);
             map.put("tieuDeChuyenMon", t.getTieuDeChuyenMon());
             map.put("gioiThieuBanThan", t.getGioiThieuBanThan());
+            map.put("giaThapNhat", t.getGiaThapNhat());
+            map.put("lichTrongGanNhat", t.getLichTrongGanNhat());
+            map.put("soLopDangMo", t.getSoLopDangMo());
             map.put("rating", 5.0);
             return map;
         }).toList();
@@ -164,7 +178,47 @@ public class PublicApiController {
         int safeSize = Math.min(Math.max(size, 1), 50);
         Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
         Page<HoSoGiangVien> ketQua = giaSuService.locGiaSu(keyword, loaiChungChi, pageable);
+        enrichTutorSummaries(ketQua.getContent());
         return ResponseEntity.ok(ApiResponse.success("Tìm kiếm gia sư thành công", PageResponseDto.from(ketQua)));
+    }
+
+    private void enrichTutorSummaries(List<HoSoGiangVien> tutors) {
+        if (tutors == null || tutors.isEmpty()) {
+            return;
+        }
+        List<Long> ids = tutors.stream().map(HoSoGiangVien::getId).filter(java.util.Objects::nonNull).toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        Map<Long, BigDecimal> minPriceByTutor = new HashMap<>();
+        Map<Long, Integer> openClassCountByTutor = new HashMap<>();
+        for (Object[] row : lopHocTrucTuyenRepository.findOpenClassSummaryByGiangVienIdIn(ids)) {
+            Long gvId = ((Number) row[0]).longValue();
+            if (row[1] instanceof BigDecimal minClassFee && minClassFee.compareTo(BigDecimal.ZERO) > 0) {
+                minPriceByTutor.put(gvId, minClassFee);
+            }
+            openClassCountByTutor.put(gvId, ((Number) row[2]).intValue());
+        }
+        Map<Long, String> nextSlotByTutor = new HashMap<>();
+        for (LichDayGiaSu slot : lichDayGiaSuRepository
+                .findByGiangVienIdInAndTrangThaiOrderByThuTrongTuanAscGioBatDauAsc(ids, TrangThaiLichDay.CON_TRONG)) {
+            if (slot.getGiangVien() == null) continue;
+            Long gvId = slot.getGiangVien().getId();
+            if (!nextSlotByTutor.containsKey(gvId) && slot.getThuTrongTuan() != null
+                    && slot.getGioBatDau() != null && slot.getGioKetThuc() != null) {
+                nextSlotByTutor.put(gvId, slot.getThuTrongTuan().getMoTa() + " "
+                        + slot.getGioBatDau().toString().substring(0, 5) + "-"
+                        + slot.getGioKetThuc().toString().substring(0, 5));
+            }
+            if (slot.getHocPhiMoiGio() != null && slot.getHocPhiMoiGio().compareTo(BigDecimal.ZERO) > 0) {
+                minPriceByTutor.merge(gvId, slot.getHocPhiMoiGio(), BigDecimal::min);
+            }
+        }
+        for (HoSoGiangVien t : tutors) {
+            t.setGiaThapNhat(minPriceByTutor.get(t.getId()));
+            t.setLichTrongGanNhat(nextSlotByTutor.get(t.getId()));
+            t.setSoLopDangMo(openClassCountByTutor.getOrDefault(t.getId(), 0));
+        }
     }
 
     /**

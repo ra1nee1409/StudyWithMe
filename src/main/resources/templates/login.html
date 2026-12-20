@@ -632,7 +632,7 @@
   </a>
 
   <!-- Signature AsmrProg Modern-Login Double Panel Container -->
-  <div class="container" id="container">
+  <div class="container" th:classappend="${initialMode == 'register'} ? ' active' : ''" id="container">
 
     <!-- SIGN UP FORM CONTAINER -->
     <div class="form-container sign-up">
@@ -865,23 +865,6 @@
       if (updateUrl && window.history.pushState) {
         window.history.pushState({ mode: 'login' }, '', '/login' + window.location.search);
         document.title = 'Đăng nhập tài khoản - StudyWithMe';
-      }
-    }
-
-    // Role selection (Student vs Tutor)
-    function selectRole(role) {
-      const studentBtn = document.getElementById('btn-role-student');
-      const tutorBtn = document.getElementById('btn-role-tutor');
-      const hiddenInput = document.getElementById('reg-dangKyLamGiangVien');
-
-      if (role === 'student') {
-        studentBtn.classList.add('active');
-        tutorBtn.classList.remove('active');
-        hiddenInput.value = 'false';
-      } else {
-        tutorBtn.classList.add('active');
-        studentBtn.classList.remove('active');
-        hiddenInput.value = 'true';
       }
     }
 
@@ -1217,22 +1200,15 @@
 
     function handleForgotPasswordSubmit(e) {
       e.preventDefault();
-      const email = document.getElementById('forgot-email').value;
+      const email = document.getElementById('forgot-email').value.trim();
       const alertBox = document.getElementById('forgot-alert');
       const alertText = alertBox.querySelector('.alert-text');
       const btn = document.getElementById('btn-submit-forgot');
 
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
-
-      setTimeout(() => {
-        alertBox.className = "alert-banner alert-success";
-        alertText.innerHTML = "Hệ thống đã ghi nhận email: <b>" + email + "</b>. Vui lòng kiểm tra hộp thư!";
-        alertBox.classList.remove('hidden');
-
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã gửi';
-      }, 700);
+      alertBox.className = "alert-banner alert-success";
+      alertText.textContent = "Tính năng gửi email đặt lại mật khẩu tự động chưa bật SMTP. Vui lòng liên hệ quản trị viên (admin@studywithme.vn) để hỗ trợ tài khoản: " + email;
+      alertBox.classList.remove('hidden');
+      btn.disabled = false;
     }
   </script>
 </body>

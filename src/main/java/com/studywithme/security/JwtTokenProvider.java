@@ -11,8 +11,12 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Component
@@ -22,6 +26,8 @@ public class JwtTokenProvider {
 
     private final SecretKey key;
     private final long jwtExpirationInMs;
+    // shortcut: in-memory token blacklist clears on restart; upgrade to Redis if running multiple backend instances
+    private final ConcurrentHashMap<String, Long> revokedTokens = new ConcurrentHashMap<>();
 
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String jwtSecret,
@@ -54,10 +60,92 @@ public class JwtTokenProvider {
                 .claim("email", userPrincipal.getEmail())
                 .claim("hoTen", userPrincipal.getHoTen())
                 .claim("roles", roles)
+                .claim("pfp", passwordFingerprint(userPrincipal.getPassword()))
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
                 .compact();
+    }
+
+    public org.springframework.http.ResponseCookie buildAuthCookie(String token, boolean secure) {
+        return org.springframework.http.ResponseCookie.from("studywithme_token", token)
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(java.time.Duration.ofMillis(jwtExpirationInMs))
+                .build();
+    }
+
+    public boolean matchesPasswordFingerprint(String token, String currentPasswordHash) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            String tokenPfp = claims.get("pfp", String.class);
+            if (tokenPfp == null) {
+                return true;
+            }
+            return tokenPfp.equals(passwordFingerprint(currentPasswordHash));
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    public void revokeToken(String token) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            long expMs = claims.getExpiration() != null
+                    ? claims.getExpiration().getTime()
+                    : System.currentTimeMillis() + jwtExpirationInMs;
+            if (revokedTokens.size() > 5000) {
+                long now = System.currentTimeMillis();
+                revokedTokens.entrySet().removeIf(e -> e.getValue() < now);
+            }
+            revokedTokens.put(sha256Hex(token), expMs);
+        } catch (Exception ignored) {
+            // Token đã hết hạn hoặc không hợp lệ sẵn
+        }
+    }
+
+    public boolean isRevoked(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        Long expMs = revokedTokens.get(sha256Hex(token));
+        if (expMs == null) {
+            return false;
+        }
+        if (expMs < System.currentTimeMillis()) {
+            revokedTokens.remove(sha256Hex(token));
+            return false;
+        }
+        return true;
+    }
+
+    private static String passwordFingerprint(String passwordHash) {
+        if (passwordHash == null || passwordHash.isEmpty()) {
+            return "";
+        }
+        return sha256Hex(passwordHash).substring(0, 16);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(input.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 không khả dụng", e);
+        }
     }
 
     public Long getUserIdFromJWT(String token) {
@@ -81,6 +169,9 @@ public class JwtTokenProvider {
     }
 
     public boolean validateToken(String authToken) {
+        if (isRevoked(authToken)) {
+            return false;
+        }
         try {
             Jwts.parser()
                     .verifyWith(key)

@@ -16,7 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,9 +35,26 @@ public class AdminKhoaHocServiceImpl implements AdminKhoaHocService {
         List<KhoaHoc> list = (trangThai != null)
                 ? khoaHocRepository.findByTrangThaiOrderByNgayTaoDesc(trangThai)
                 : khoaHocRepository.findAllByOrderByNgayTaoDesc();
+        if (list.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = list.stream().map(KhoaHoc::getId).toList();
+        Map<Long, Integer> chuongCountMap = new HashMap<>();
+        for (Object[] row : khoaHocRepository.countChuongGroupByKhoaHocIdIn(ids)) {
+            chuongCountMap.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+        }
+        Map<Long, int[]> baiHocStatsMap = new HashMap<>();
+        for (Object[] row : khoaHocRepository.sumBaiHocStatsGroupByKhoaHocIdIn(ids)) {
+            baiHocStatsMap.put(((Number) row[0]).longValue(),
+                    new int[]{((Number) row[1]).intValue(), ((Number) row[2]).intValue()});
+        }
 
         return list.stream()
-                .map(this::mapToResponseSummary)
+                .map(kh -> {
+                    int soChuong = chuongCountMap.getOrDefault(kh.getId(), 0);
+                    int[] stats = baiHocStatsMap.getOrDefault(kh.getId(), new int[]{0, 0});
+                    return mapToResponseSummary(kh, soChuong, stats[0], stats[1]);
+                })
                 .toList();
     }
 
@@ -90,20 +109,25 @@ public class AdminKhoaHocServiceImpl implements AdminKhoaHocService {
     }
 
     private KhoaHocKiemDuyetResponse mapToResponseSummary(KhoaHoc kh) {
-        int soChuong = kh.getDanhSachChuongHoc() != null ? kh.getDanhSachChuongHoc().size() : 0;
+        int soChuong = 0;
         int soBaiHoc = 0;
         int thoiLuong = 0;
-
-        if (kh.getDanhSachChuongHoc() != null) {
-            for (ChuongHoc c : kh.getDanhSachChuongHoc()) {
-                if (c.getDanhSachBaiHoc() != null) {
-                    soBaiHoc += c.getDanhSachBaiHoc().size();
-                    for (BaiHoc b : c.getDanhSachBaiHoc()) {
-                        thoiLuong += (b.getThoiLuongGiay() != null ? b.getThoiLuongGiay() : 0);
-                    }
-                }
+        if (kh.getId() != null) {
+            List<Long> singleId = List.of(kh.getId());
+            List<Object[]> cRows = khoaHocRepository.countChuongGroupByKhoaHocIdIn(singleId);
+            if (!cRows.isEmpty()) {
+                soChuong = ((Number) cRows.get(0)[1]).intValue();
+            }
+            List<Object[]> bRows = khoaHocRepository.sumBaiHocStatsGroupByKhoaHocIdIn(singleId);
+            if (!bRows.isEmpty()) {
+                soBaiHoc = ((Number) bRows.get(0)[1]).intValue();
+                thoiLuong = ((Number) bRows.get(0)[2]).intValue();
             }
         }
+        return mapToResponseSummary(kh, soChuong, soBaiHoc, thoiLuong);
+    }
+
+    private KhoaHocKiemDuyetResponse mapToResponseSummary(KhoaHoc kh, int soChuong, int soBaiHoc, int thoiLuong) {
 
         return KhoaHocKiemDuyetResponse.builder()
                 .id(kh.getId())

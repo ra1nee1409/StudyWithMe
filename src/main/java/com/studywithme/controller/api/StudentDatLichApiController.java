@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,6 +36,9 @@ public class StudentDatLichApiController {
     private final LichDayGiaSuService lichDayGiaSuService;
     private final NguoiDungRepository nguoiDungRepository;
     private final PaymentService paymentService;
+
+    @Value("${app.base-url:http://localhost:8080}")
+    private String appBaseUrl;
 
     private NguoiDung getUserFromPrincipal(Principal principal) {
         if (principal == null) {
@@ -140,13 +144,9 @@ public class StudentDatLichApiController {
     }
 
     private String getBaseUrl(HttpServletRequest request) {
-        String scheme = request.getScheme();
-        String serverName = request.getServerName();
-        int serverPort = request.getServerPort();
-        if ((scheme.equals("http") && serverPort == 80) || (scheme.equals("https") && serverPort == 443)) {
-            return scheme + "://" + serverName;
-        }
-        return scheme + "://" + serverName + ":" + serverPort;
+        return appBaseUrl != null && !appBaseUrl.isBlank()
+                ? appBaseUrl.replaceAll("/+$", "")
+                : "http://localhost:8080";
     }
 
     /**

@@ -95,4 +95,15 @@ public interface KhoaHocRepository extends JpaRepository<KhoaHoc, Long> {
 
     @Query("SELECT k.id, k.tieuDe FROM KhoaHoc k WHERE k.id IN :ids")
     List<Object[]> findIdAndTieuDeByIdIn(@Param("ids") java.util.Collection<Long> ids);
+
+    boolean existsByAnhDaiDienKhoaHoc(String anhDaiDienKhoaHoc);
+
+    boolean existsByAnhDaiDienKhoaHocAndIdNot(String anhDaiDienKhoaHoc, Long id);
+
+    @Query("SELECT c.khoaHoc.id, COUNT(c) FROM ChuongHoc c WHERE c.khoaHoc.id IN :ids GROUP BY c.khoaHoc.id")
+    List<Object[]> countChuongGroupByKhoaHocIdIn(@Param("ids") java.util.Collection<Long> ids);
+
+    @Query("SELECT b.chuongHoc.khoaHoc.id, COUNT(b), COALESCE(SUM(b.thoiLuongGiay), 0) " +
+           "FROM BaiHoc b WHERE b.chuongHoc.khoaHoc.id IN :ids GROUP BY b.chuongHoc.khoaHoc.id")
+    List<Object[]> sumBaiHocStatsGroupByKhoaHocIdIn(@Param("ids") java.util.Collection<Long> ids);
 }

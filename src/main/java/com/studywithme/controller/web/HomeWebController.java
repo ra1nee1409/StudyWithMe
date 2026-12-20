@@ -60,13 +60,15 @@ public class HomeWebController {
     @GetMapping({"/login", "/dang-nhap"})
     public String login(Model model) {
         model.addAttribute("title", "Đăng nhập tài khoản - StudyWithMe");
+        model.addAttribute("initialMode", "login");
         return "login";
     }
 
     @GetMapping({"/register", "/dang-ky"})
     public String register(Model model) {
         model.addAttribute("title", "Đăng ký tài khoản - StudyWithMe");
-        return "register";
+        model.addAttribute("initialMode", "register");
+        return "login";
     }
 
     @GetMapping("/auth")

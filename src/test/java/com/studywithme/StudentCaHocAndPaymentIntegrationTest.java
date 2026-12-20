@@ -110,6 +110,7 @@ class StudentCaHocAndPaymentIntegrationTest {
                 .tieuDeChuyenMon("Thạc sĩ Sư Phạm Toán")
                 .gioiThieuBanThan("10 năm kinh nghiệm dạy kèm 1-1")
                 .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(com.studywithme.entity.enums.admin.TrangThaiGiangVien.DA_DUYET)
                 .build();
         tutorProfile = hoSoGiangVienRepository.save(tutorProfile);
     }
@@ -274,6 +275,7 @@ class StudentCaHocAndPaymentIntegrationTest {
                 .hocPhiCaHoc(BigDecimal.valueOf(350000))
                 .build();
         DatLich1k1 caHoc = datLich1k1Service.taoYeuCauDatLich(studentUser.getId(), req);
+        datLich1k1Service.giaSuPhanHoiCaHoc(tutorProfile.getId(), caHoc.getId(), new XacNhanCaHocRequest(true, null));
 
         mockMvc.perform(get("/payment/payos-callback")
                         .param("type", "1k1")
@@ -298,6 +300,7 @@ class StudentCaHocAndPaymentIntegrationTest {
                 .hocPhiCaHoc(hocPhi)
                 .build();
         DatLich1k1 caHoc = datLich1k1Service.taoYeuCauDatLich(studentUser.getId(), req);
+        datLich1k1Service.giaSuPhanHoiCaHoc(tutorProfile.getId(), caHoc.getId(), new XacNhanCaHocRequest(true, null));
         datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
 
         BigDecimal soDuBanDau = studentUser.getSoDuVi();
@@ -325,6 +328,7 @@ class StudentCaHocAndPaymentIntegrationTest {
                 .hocPhiCaHoc(hocPhi)
                 .build();
         DatLich1k1 caHoc = datLich1k1Service.taoYeuCauDatLich(studentUser.getId(), req);
+        datLich1k1Service.giaSuPhanHoiCaHoc(tutorProfile.getId(), caHoc.getId(), new XacNhanCaHocRequest(true, null));
         datLich1k1Service.xacNhanThanhToanKyQuy(caHoc.getId());
 
         BigDecimal soDuBanDau = studentUser.getSoDuVi();

@@ -90,7 +90,8 @@
           <!-- Quick Preview Video Poster -->
           <div class="lg:col-span-1">
             <div class="relative aspect-video rounded-2xl overflow-hidden shadow-md group bg-black cursor-pointer"
-              onclick="openTrialVideo()">
+              th:data-trial-video="${firstTrialVideoUrl}"
+              onclick="openTrialVideo(this.getAttribute('data-trial-video'))">
               <img
                 th:src="${course.anhDaiDienKhoaHoc ?: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800'}"
                 th:alt="${course.tieuDe}"
@@ -326,21 +327,26 @@
 
   <script>
     function normalizeYouTubeEmbedUrl(rawUrl) {
-      if (!rawUrl || typeof rawUrl !== 'string') {
-        return "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1";
+      if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
+        return null;
       }
       const trimmed = rawUrl.trim();
       const ytMatch = trimmed.match(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       if (ytMatch && ytMatch[1]) {
         return "https://www.youtube.com/embed/" + ytMatch[1] + "?autoplay=1&rel=0";
       }
-      return trimmed;
+      return /^https?:\/\//i.test(trimmed) ? trimmed : null;
     }
 
     function openTrialVideo(videoUrl) {
+      const embedUrl = normalizeYouTubeEmbedUrl(videoUrl);
+      if (!embedUrl) {
+        alert('Khóa học này hiện chưa có video học thử công khai. Bạn có thể đăng ký khóa học để xem toàn bộ bài giảng.');
+        return;
+      }
       const modal = document.getElementById('videoModal');
       const iframe = document.getElementById('videoIframe');
-      iframe.src = normalizeYouTubeEmbedUrl(videoUrl);
+      iframe.src = embedUrl;
       modal.classList.remove('hidden');
     }
 

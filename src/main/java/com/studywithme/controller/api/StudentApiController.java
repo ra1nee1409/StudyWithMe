@@ -163,6 +163,28 @@ public class StudentApiController {
         Long userId = resolveUserId(userPrincipal, principal);
         paymentService.dongBoDonHangChoThanhToan(userId);
         List<DonHang> orders = donHangRepository.findByNguoiDungIdOrderByNgayTaoDonDesc(userId);
+        java.util.Set<Long> courseIds = new java.util.HashSet<>();
+        java.util.Set<Long> classIds = new java.util.HashSet<>();
+        for (DonHang dh : orders) {
+            if (dh.getDanhSachChiTiet() == null) continue;
+            for (var ct : dh.getDanhSachChiTiet()) {
+                if (ct.getSanPhamId() == null) continue;
+                if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) courseIds.add(ct.getSanPhamId());
+                else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) classIds.add(ct.getSanPhamId());
+            }
+        }
+        Map<Long, String> courseTitleMap = new HashMap<>();
+        if (!courseIds.isEmpty()) {
+            for (Object[] row : khoaHocRepository.findIdAndTieuDeByIdIn(courseIds)) {
+                courseTitleMap.put(((Number) row[0]).longValue(), (String) row[1]);
+            }
+        }
+        Map<Long, String> classTitleMap = new HashMap<>();
+        if (!classIds.isEmpty()) {
+            for (Object[] row : lopHocTrucTuyenRepository.findIdAndTieuDeByIdIn(classIds)) {
+                classTitleMap.put(((Number) row[0]).longValue(), (String) row[1]);
+            }
+        }
         List<Map<String, Object>> data = orders.stream().map(dh -> {
             Map<String, Object> item = new HashMap<>();
             item.put("id", dh.getId());
@@ -176,9 +198,9 @@ public class StudentApiController {
             item.put("chiTiet", dh.getDanhSachChiTiet().stream().map(ct -> {
                 String tenSp = ct.getTenSanPham();
                 if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.KHOA_HOC_VIDEO) {
-                    tenSp = khoaHocRepository.findById(ct.getSanPhamId()).map(KhoaHoc::getTieuDe).orElse(tenSp);
+                    tenSp = courseTitleMap.getOrDefault(ct.getSanPhamId(), tenSp);
                 } else if (ct.getLoaiSanPham() == LoaiSanPhamDonHang.LOP_HOC_GIA_SU) {
-                    tenSp = lopHocTrucTuyenRepository.findById(ct.getSanPhamId()).map(lh -> lh.getTieuDeLop()).orElse(tenSp);
+                    tenSp = classTitleMap.getOrDefault(ct.getSanPhamId(), tenSp);
                 }
                 Map<String, Object> ctMap = new HashMap<>();
                 ctMap.put("id", ct.getId());

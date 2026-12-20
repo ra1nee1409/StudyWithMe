@@ -44,6 +44,9 @@ public class PaymentApiController {
     @Value("${app.payment.demo-enabled:false}")
     private boolean demoPaymentEnabled;
 
+    @Value("${app.base-url:http://localhost:8080}")
+    private String appBaseUrl;
+
     private boolean isAdmin(Authentication auth) {
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_QUAN_TRI".equals(a.getAuthority()));
@@ -231,12 +234,8 @@ public class PaymentApiController {
     }
 
     private String getBaseUrl(HttpServletRequest request) {
-        String scheme = request.getScheme();
-        String serverName = request.getServerName();
-        int serverPort = request.getServerPort();
-        if ((scheme.equals("http") && serverPort == 80) || (scheme.equals("https") && serverPort == 443)) {
-            return scheme + "://" + serverName;
-        }
-        return scheme + "://" + serverName + ":" + serverPort;
+        return appBaseUrl != null && !appBaseUrl.isBlank()
+                ? appBaseUrl.replaceAll("/+$", "")
+                : "http://localhost:8080";
     }
 }

@@ -316,10 +316,12 @@
       const iconName = isSuccess ? 'check_circle' : 'error';
       const iconColor = isSuccess ? 'text-status-success' : 'text-error';
 
-      toast.innerHTML = `
-        <span class="material-symbols-outlined text-[20px] ${iconColor}">${iconName}</span>
-        <span>${message}</span>
-      `;
+      const iconSpan = document.createElement('span');
+      iconSpan.className = `material-symbols-outlined text-[20px] ${iconColor}`;
+      iconSpan.textContent = iconName;
+      const textSpan = document.createElement('span');
+      textSpan.textContent = message == null ? '' : String(message);
+      toast.append(iconSpan, textSpan);
 
       container.appendChild(toast);
       setTimeout(() => {

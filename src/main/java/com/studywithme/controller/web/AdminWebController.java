@@ -68,6 +68,7 @@ public class AdminWebController {
     private final FileStorageService fileStorageService;
     private final YeuCauRutTienRepository yeuCauRutTienRepository;
     private final CauHinhHeThongService cauHinhHeThongService;
+    private final com.studywithme.security.JwtTokenProvider jwtTokenProvider;
 
     @ModelAttribute
     public void loadAdminCommonData(Model model, Principal principal, HttpServletRequest request) {
@@ -122,8 +123,8 @@ public class AdminWebController {
     // 5. MỤC QUẢN LÝ BANNER TRANG CHỦ (CMS BANNER)
     // ==========================================
     @GetMapping("/banners")
-    public String bannersPage(Model model) {
-        model.addAttribute("danhSachBanner", bannerService.layTatCaBanner());
+    public String bannersPage() {
+        // admin/banners.html tải dữ liệu trực tiếp qua REST API /api/admin/banners
         return "admin/banners";
     }
 
@@ -131,9 +132,8 @@ public class AdminWebController {
     // 6. MỤC QUẢN LÝ CÂY DANH MỤC & CẤP HỌC (TRANG A3)
     // ==========================================
     @GetMapping("/danh-muc")
-    public String danhMucPage(Model model) {
-        model.addAttribute("cayDanhMuc", danhMucService.layCayDanhMuc());
-        model.addAttribute("thongKeDanhMuc", danhMucService.layThongKeDanhMuc());
+    public String danhMucPage() {
+        // admin/categories.html tải cây danh mục & thống kê qua REST API /api/admin/danh-muc
         return "admin/categories";
     }
 
@@ -401,10 +401,16 @@ public class AdminWebController {
     }
 
     @PostMapping({"/profile/doi-mat-khau", "/ho-so/doi-mat-khau"})
-    public String doiMatKhauAdmin(DoiMatKhauRequest request, Principal principal, RedirectAttributes redirectAttributes) {
+    public String doiMatKhauAdmin(DoiMatKhauRequest request, Principal principal,
+                                  HttpServletRequest httpRequest, jakarta.servlet.http.HttpServletResponse httpResponse,
+                                  RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
         try {
             profileService.doiMatKhau(principal.getName(), request);
+            NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());
+            String freshToken = jwtTokenProvider.generateTokenFromUserPrincipal(com.studywithme.security.UserPrincipal.create(updated));
+            httpResponse.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE,
+                    jwtTokenProvider.buildAuthCookie(freshToken, httpRequest.isSecure()).toString());
             redirectAttributes.addFlashAttribute("passwordSuccessMessage", "Đổi mật khẩu quản trị viên thành công!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("passwordErrorMessage", e.getMessage());

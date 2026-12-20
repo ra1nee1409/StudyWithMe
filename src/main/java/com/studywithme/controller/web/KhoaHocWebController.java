@@ -124,9 +124,25 @@ public class KhoaHocWebController {
                 course.getDanhMuc() != null ? course.getDanhMuc().getId() : null,
                 course.getId());
 
+        String firstTrialVideoUrl = null;
+        if (course.getDanhSachChuongHoc() != null) {
+            outer:
+            for (var chuong : course.getDanhSachChuongHoc()) {
+                if (chuong.getDanhSachBaiHoc() == null) continue;
+                for (var bai : chuong.getDanhSachBaiHoc()) {
+                    if (Boolean.TRUE.equals(bai.getChoPhepHocThu())
+                            && bai.getLinkVideo() != null && !bai.getLinkVideo().isBlank()) {
+                        firstTrialVideoUrl = bai.getLinkVideo();
+                        break outer;
+                    }
+                }
+            }
+        }
+
         model.addAttribute("title", course.getTieuDe() + " - StudyWithMe");
         model.addAttribute("course", course);
         model.addAttribute("relatedCourses", relatedCourses);
+        model.addAttribute("firstTrialVideoUrl", firstTrialVideoUrl);
         return "courses/detail";
     }
 }

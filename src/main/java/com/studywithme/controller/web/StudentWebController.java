@@ -7,6 +7,7 @@ import com.studywithme.dto.user.DoiMatKhauRequest;
 import com.studywithme.entity.ChiTietDonHang;
 import com.studywithme.entity.DangKyLopHoc;
 import com.studywithme.entity.DanhSachYeuThich;
+import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.DonHang;
 import com.studywithme.entity.GhiDanhKhoaHoc;
 import com.studywithme.entity.NguoiDung;
@@ -65,6 +66,7 @@ public class StudentWebController {
     private final DatLich1k1Repository datLich1k1Repository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final com.studywithme.repository.HoSoGiangVienRepository hoSoGiangVienRepository;
     private final PaymentService paymentService;
     private final com.studywithme.security.JwtTokenProvider jwtTokenProvider;
 
@@ -262,7 +264,62 @@ public class StudentWebController {
     @GetMapping({"/yeu-thich", "/wishlist"})
     public String wishlist(Model model, Principal principal) {
         Optional<NguoiDung> userOpt = resolveCurrentUser(model, principal);
-        model.addAttribute("danhSachYeuThich", userOpt.map(u -> danhSachYeuThichRepository.findByNguoiDungId(u.getId())).orElseGet(ArrayList::new));
+        List<DanhSachYeuThich> rawList = userOpt
+                .map(u -> danhSachYeuThichRepository.findByNguoiDungId(u.getId()))
+                .orElseGet(ArrayList::new);
+
+        java.util.Set<Long> courseIds = new java.util.HashSet<>();
+        java.util.Set<Long> tutorIds = new java.util.HashSet<>();
+        for (DanhSachYeuThich yt : rawList) {
+            if (yt.getMucTieuId() == null || yt.getLoaiYeuThich() == null) continue;
+            if (yt.getLoaiYeuThich().name().equals("KHOA_HOC")) courseIds.add(yt.getMucTieuId());
+            else if (yt.getLoaiYeuThich().name().equals("GIANG_VIEN")) tutorIds.add(yt.getMucTieuId());
+        }
+
+        java.util.Map<Long, KhoaHoc> courseMap = new java.util.HashMap<>();
+        if (!courseIds.isEmpty()) {
+            for (KhoaHoc kh : khoaHocRepository.findAllWithTutorByIdIn(courseIds)) {
+                courseMap.put(kh.getId(), kh);
+            }
+        }
+        java.util.Map<Long, com.studywithme.entity.HoSoGiangVien> tutorMap = new java.util.HashMap<>();
+        if (!tutorIds.isEmpty()) {
+            for (com.studywithme.entity.HoSoGiangVien gv : hoSoGiangVienRepository.findAllWithUserByIdIn(tutorIds)) {
+                tutorMap.put(gv.getId(), gv);
+            }
+        }
+
+        List<java.util.Map<String, Object>> wishlistItems = new ArrayList<>();
+        for (DanhSachYeuThich yt : rawList) {
+            boolean isCourse = yt.getLoaiYeuThich() != null && "KHOA_HOC".equals(yt.getLoaiYeuThich().name());
+            java.util.Map<String, Object> item = new java.util.HashMap<>();
+            item.put("id", yt.getId());
+            item.put("isCourse", isCourse);
+            item.put("mucTieuId", yt.getMucTieuId());
+            item.put("ngayLuu", yt.getNgayLuu());
+            if (isCourse) {
+                KhoaHoc kh = courseMap.get(yt.getMucTieuId());
+                if (kh == null) continue;
+                item.put("title", kh.getTieuDe());
+                item.put("subtitle", kh.getGiangVien() != null && kh.getGiangVien().getNguoiDung() != null
+                        ? kh.getGiangVien().getNguoiDung().getHoTen()
+                        : "Khóa học video StudyWithMe");
+                item.put("thumb", kh.getAnhDaiDienKhoaHoc());
+                item.put("link", "/khoa-hoc/" + kh.getDuongDanSlug());
+            } else {
+                com.studywithme.entity.HoSoGiangVien gv = tutorMap.get(yt.getMucTieuId());
+                if (gv == null) continue;
+                item.put("title", gv.getNguoiDung() != null ? gv.getNguoiDung().getHoTen() : "Gia sư StudyWithMe");
+                item.put("subtitle", gv.getTieuDeChuyenMon() != null && !gv.getTieuDeChuyenMon().isBlank()
+                        ? gv.getTieuDeChuyenMon()
+                        : "Gia sư trực tuyến 1-kèm-1");
+                item.put("thumb", gv.getNguoiDung() != null ? gv.getNguoiDung().getAnhDaiDien() : null);
+                item.put("link", "/gia-su/" + gv.getId());
+            }
+            wishlistItems.add(item);
+        }
+
+        model.addAttribute("danhSachYeuThich", wishlistItems);
         return "student/wishlist";
     }
 

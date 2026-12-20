@@ -57,14 +57,18 @@ public class ProfileServiceImpl implements ProfileService {
 
         // 1. Cập nhật thông tin cơ bản của Người Dùng (Tuyệt đối không đổi email)
         if (request.getHoTen() != null && !request.getHoTen().isBlank()) {
-            user.setHoTen(request.getHoTen().trim());
+            String hoTen = request.getHoTen().trim();
+            if (hoTen.length() < 2 || hoTen.length() > 50) {
+                throw new IllegalArgumentException("Họ và tên phải từ 2 đến 50 ký tự.");
+            }
+            user.setHoTen(hoTen);
         }
         if (request.getSoDienThoai() != null) {
             String sdt = request.getSoDienThoai().trim();
-            if (sdt.length() > 15) {
-                throw new IllegalArgumentException("Số điện thoại không được vượt quá 15 ký tự.");
+            if (!sdt.isEmpty() && !sdt.matches("^[0-9]{10,11}$")) {
+                throw new IllegalArgumentException("Số điện thoại phải gồm 10 đến 11 chữ số.");
             }
-            user.setSoDienThoai(sdt);
+            user.setSoDienThoai(sdt.isEmpty() ? null : sdt);
         }
         String avatarCu = user.getAnhDaiDien();
         if (request.getAnhDaiDien() != null) {

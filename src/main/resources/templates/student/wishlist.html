@@ -58,18 +58,24 @@
              class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 p-5 flex flex-col justify-between hover:shadow-md transition-all">
           <div class="flex items-center justify-between mb-3">
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
-                  th:classappend="${yt.loaiYeuThich != null && yt.loaiYeuThich.name() == 'KHOA_HOC'} ? 'bg-primary/10 text-primary' : 'bg-status-success/10 text-status-success'"
-                  th:text="${yt.loaiYeuThich != null && yt.loaiYeuThich.name() == 'KHOA_HOC'} ? 'Khóa Học Video' : 'Gia Sư Trực Tuyến'">Khóa học</span>
-            <span class="text-xs text-on-surface-variant" th:text="${yt.ngayLuu != null ? #temporals.format(yt.ngayLuu, 'dd/MM/yyyy') : ''}">25/10/2026</span>
+                  th:classappend="${yt['isCourse']} ? 'bg-primary/10 text-primary' : 'bg-status-success/10 text-status-success'"
+                  th:text="${yt['isCourse']} ? 'Khóa Học Video' : 'Gia Sư Trực Tuyến'">Khóa học</span>
+            <span class="text-xs text-on-surface-variant" th:text="${yt['ngayLuu'] != null ? #temporals.format(yt['ngayLuu'], 'dd/MM/yyyy') : ''}">25/10/2026</span>
           </div>
 
-          <div class="py-2">
-            <h2 class="font-bold text-sm text-on-surface" th:text="'Mục yêu thích #' + ${yt.mucTieuId}">Mục yêu thích</h2>
-            <p class="text-xs text-on-surface-variant mt-1">Đã lưu vào danh sách quan tâm của bạn.</p>
+          <div class="flex items-center gap-3 py-2">
+            <img th:if="${yt['thumb'] != null and !#strings.isEmpty(yt['thumb'])}"
+                 th:src="${yt['thumb']}" alt=""
+                 class="w-12 h-12 rounded-xl object-cover shrink-0 border border-surface-container/40"
+                 onerror="this.style.display='none'">
+            <div class="min-w-0">
+              <h2 class="font-bold text-sm text-on-surface line-clamp-2" th:text="${yt['title']}">Tiêu đề</h2>
+              <p class="text-xs text-on-surface-variant mt-0.5 line-clamp-1" th:text="${yt['subtitle']}">Mô tả ngắn</p>
+            </div>
           </div>
 
           <div class="pt-4 border-t border-surface-container/40 flex items-center gap-3">
-            <a th:href="${yt.loaiYeuThich != null && yt.loaiYeuThich.name() == 'KHOA_HOC'} ? @{/khoa-hoc} : @{/gia-su/{id}(id=${yt.mucTieuId})}"
+            <a th:href="@{${yt['link']}}"
                class="flex-1 py-2 px-3 rounded-xl bg-primary text-white text-xs font-bold text-center hover:bg-primary-container transition-all">
               Xem Chi Tiết
             </a>

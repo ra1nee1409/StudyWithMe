@@ -9,6 +9,7 @@ import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
 import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.entity.enums.shared.PhuongThucThanhToan;
 import com.studywithme.entity.enums.shared.TrangThaiThanhToan;
+import com.studywithme.entity.enums.shared.VaiTroName;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.*;
 import com.studywithme.service.PayOsService;
@@ -58,6 +59,13 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public Map<String, String> taoDonHangVaLayUrlPayOs(CheckoutRequest request, NguoiDung nguoiDung, String baseUrl) {
+        boolean isTutor = nguoiDung != null && nguoiDung.getDanhSachVaiTro() != null
+                && nguoiDung.getDanhSachVaiTro().stream()
+                        .anyMatch(v -> v.getTenVaiTro() == VaiTroName.ROLE_GIANG_VIEN);
+        if (isTutor) {
+            throw new IllegalArgumentException("Tài khoản giảng viên không được phép mua khóa học hoặc lớp học trực tuyến.");
+        }
+
         List<Long> distinctCourseIds = request.getCourseIds() == null ? List.of()
                 : request.getCourseIds().stream().filter(Objects::nonNull).distinct().toList();
         List<Long> distinctClassIds = request.getClassIds() == null ? List.of()

@@ -82,7 +82,7 @@
         <div class="p-4 border-b border-surface-container/40 flex flex-wrap items-center justify-between gap-3">
           <span class="text-xs font-bold text-on-surface" th:text="'Danh sách ' + ${#lists.size(danhSachHocVien)} + ' học viên đang theo học'">Danh sách</span>
           <div class="relative w-64">
-            <input type="text" placeholder="Tìm tên hoặc email học viên..." class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-xs border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
+            <input type="text" id="tutorStudentSearchInput" oninput="filterTutorStudents()" placeholder="Tìm tên hoặc email học viên..." class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-xs border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
             <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline">search</span>
           </div>
         </div>
@@ -98,7 +98,9 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container/30">
-              <tr th:each="dk : ${danhSachHocVien}" class="hover:bg-surface-container-low/40 transition-colors">
+              <tr th:each="dk : ${danhSachHocVien}"
+                  th:attr="data-search=${(dk.hocVien != null ? ((dk.hocVien.hoTen ?: '') + ' ' + (dk.hocVien.email ?: '')) : '') + ' ' + (dk.lopHoc != null ? (dk.lopHoc.tieuDeLop ?: '') : '')}"
+                  class="tutor-student-row hover:bg-surface-container-low/40 transition-colors">
                 <td class="py-3.5 px-6 flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-primary text-white font-bold flex items-center justify-center text-xs uppercase"
                        th:text="${dk.hocVien != null && dk.hocVien.hoTen != null && !dk.hocVien.hoTen.trim().isEmpty() ? #strings.substring(dk.hocVien.hoTen.trim(), 0, 1) : 'H'}">
@@ -118,11 +120,28 @@
               </tr>
             </tbody>
           </table>
+          <p id="tutorStudentNoMatch" class="hidden text-center text-xs text-on-surface-variant py-6">Không tìm thấy học viên phù hợp với từ khóa.</p>
         </div>
       </div>
 
     </main>
   </div>
+
+  <script>
+    function filterTutorStudents() {
+      const q = (document.getElementById('tutorStudentSearchInput')?.value || '').trim().toLowerCase();
+      const rows = document.querySelectorAll('.tutor-student-row');
+      let visible = 0;
+      rows.forEach(row => {
+        const hay = (row.getAttribute('data-search') || '').toLowerCase();
+        const match = !q || hay.includes(q);
+        row.style.display = match ? '' : 'none';
+        if (match) visible++;
+      });
+      const noMatch = document.getElementById('tutorStudentNoMatch');
+      if (noMatch) noMatch.classList.toggle('hidden', rows.length === 0 || visible > 0);
+    }
+  </script>
 
 </body>
 </html>

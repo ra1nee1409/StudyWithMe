@@ -116,6 +116,13 @@ public class PaymentWebController {
 
         model.addAttribute("currentUser", userOpt.orElse(null));
         model.addAttribute("isLoggedIn", userOpt.isPresent());
+        boolean isTutorBlocked = userOpt.isPresent() && userOpt.get().getDanhSachVaiTro() != null
+                && userOpt.get().getDanhSachVaiTro().stream()
+                        .anyMatch(v -> v.getTenVaiTro() == com.studywithme.entity.enums.shared.VaiTroName.ROLE_GIANG_VIEN);
+        model.addAttribute("isTutorBlocked", isTutorBlocked);
+        if (isTutorBlocked) {
+            model.addAttribute("errorMessage", "Tài khoản giảng viên không được phép mua khóa học hoặc lớp học trực tuyến.");
+        }
         model.addAttribute("items", items);
         model.addAttribute("classItems", classItems);
         model.addAttribute("tongTien", tongTien);

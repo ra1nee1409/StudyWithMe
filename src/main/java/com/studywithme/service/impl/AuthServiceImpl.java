@@ -95,6 +95,21 @@ public class AuthServiceImpl implements AuthService {
         if (normalizedEmail.isBlank()) {
             throw new IllegalArgumentException("Địa chỉ email không được để trống.");
         }
+        if (normalizedEmail.length() < 5 || normalizedEmail.length() > 50) {
+            throw new IllegalArgumentException("Email phải từ 5 đến 50 ký tự.");
+        }
+        String hoTen = request.getHoTen() != null ? request.getHoTen().trim() : "";
+        if (hoTen.length() < 2 || hoTen.length() > 50) {
+            throw new IllegalArgumentException("Họ và tên phải từ 2 đến 50 ký tự.");
+        }
+        String rawPass = request.getMatKhau() != null ? request.getMatKhau() : "";
+        if (rawPass.length() < 6 || rawPass.length() > 32) {
+            throw new IllegalArgumentException("Mật khẩu phải từ 6 đến 32 ký tự.");
+        }
+        String sdt = request.getSoDienThoai() != null ? request.getSoDienThoai().trim() : "";
+        if (!sdt.isEmpty() && !sdt.matches("^[0-9]{10,11}$")) {
+            throw new IllegalArgumentException("Số điện thoại phải gồm 10 đến 11 chữ số.");
+        }
 
         // Kiểm tra chặt chẽ tính duy nhất của email (không phân biệt hoa thường)
         if (nguoiDungRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -109,10 +124,10 @@ public class AuthServiceImpl implements AuthService {
         danhSachVaiTro.add(roleHocVien);
 
         NguoiDung nguoiDung = NguoiDung.builder()
-                .hoTen(request.getHoTen() != null ? request.getHoTen().trim() : "")
+                .hoTen(hoTen)
                 .email(normalizedEmail)
-                .matKhau(passwordEncoder.encode(request.getMatKhau()))
-                .soDienThoai(request.getSoDienThoai() != null ? request.getSoDienThoai().trim() : null)
+                .matKhau(passwordEncoder.encode(rawPass))
+                .soDienThoai(sdt.isEmpty() ? null : sdt)
                 .trangThai(TrangThaiNguoiDung.HOAT_DONG)
                 .danhSachVaiTro(danhSachVaiTro)
                 .build();

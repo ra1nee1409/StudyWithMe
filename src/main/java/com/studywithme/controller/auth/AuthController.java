@@ -7,6 +7,7 @@ import com.studywithme.dto.response.JwtAuthResponse;
 import com.studywithme.security.JwtTokenProvider;
 import com.studywithme.security.UserPrincipal;
 import com.studywithme.service.AuthService;
+import com.studywithme.service.ForgotPasswordService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -31,10 +32,14 @@ public class AuthController {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,63}$");
 
     private final AuthService authService;
+    private final ForgotPasswordService forgotPasswordService;
     private final JwtTokenProvider jwtTokenProvider;
 
-    public AuthController(AuthService authService, JwtTokenProvider jwtTokenProvider) {
+    public AuthController(AuthService authService,
+                          ForgotPasswordService forgotPasswordService,
+                          JwtTokenProvider jwtTokenProvider) {
         this.authService = authService;
+        this.forgotPasswordService = forgotPasswordService;
         this.jwtTokenProvider = jwtTokenProvider;
     }
 
@@ -112,6 +117,25 @@ public class AuthController {
                 exists ? "Email đã được sử dụng" : "Email khả dụng có thể sử dụng",
                 Map.of("exists", exists, "available", !exists, "email", normalizedEmail)
         ));
+    }
+
+    @PostMapping("/quen-mat-khau")
+    public ResponseEntity<ApiResponse<String>> quenMatKhau(@RequestBody Map<String, String> body) {
+        String thongBao = forgotPasswordService.guiMaOtp(body != null ? body.get("email") : null);
+        return ResponseEntity.ok(ApiResponse.success(thongBao, null));
+    }
+
+    @PostMapping("/dat-lai-mat-khau")
+    public ResponseEntity<ApiResponse<String>> datLaiMatKhau(@RequestBody Map<String, String> body) {
+        if (body == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Thiếu thông tin đặt lại mật khẩu."));
+        }
+        forgotPasswordService.datLaiMatKhau(
+                body.get("email"),
+                body.get("otp"),
+                body.get("matKhauMoi"),
+                body.get("xacNhanMatKhau"));
+        return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.", null));
     }
 
     @GetMapping("/me")

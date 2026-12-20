@@ -676,7 +676,7 @@
 
         <div class="input-group">
           <i class="fa-solid fa-lock input-icon"></i>
-          <input type="password" id="reg-matKhau" placeholder="Mật khẩu (6 - 32 ký tự)" minlength="6" maxlength="32" required autocomplete="new-password">
+          <input type="password" id="reg-matKhau" placeholder="Mật khẩu (6 - 32 ký tự)" minlength="6" required autocomplete="new-password">
           <button type="button" class="toggle-pass-btn" onclick="togglePass('reg-matKhau', this)" title="Ẩn/Hiện mật khẩu">
             <i class="fa-regular fa-eye-slash"></i>
           </button>
@@ -684,7 +684,7 @@
 
         <div class="input-group">
           <i class="fa-solid fa-shield-halved input-icon"></i>
-          <input type="password" id="reg-xacNhanMatKhau" placeholder="Nhập lại mật khẩu (6 - 32 ký tự)" minlength="6" maxlength="32" required autocomplete="new-password">
+          <input type="password" id="reg-xacNhanMatKhau" placeholder="Nhập lại mật khẩu (6 - 32 ký tự)" minlength="6" required autocomplete="new-password">
           <button type="button" class="toggle-pass-btn" onclick="togglePass('reg-xacNhanMatKhau', this)" title="Ẩn/Hiện mật khẩu">
             <i class="fa-regular fa-eye-slash"></i>
           </button>
@@ -732,7 +732,7 @@
 
         <div class="input-group">
           <i class="fa-solid fa-lock input-icon"></i>
-          <input type="password" id="login-matKhau" placeholder="Mật khẩu của bạn (tối đa 32 ký tự)" maxlength="32" required autocomplete="current-password">
+          <input type="password" id="login-matKhau" placeholder="Mật khẩu của bạn (tối đa 32 ký tự)" required autocomplete="current-password">
           <button type="button" class="toggle-pass-btn" onclick="togglePass('login-matKhau', this)" title="Ẩn/Hiện mật khẩu">
             <i class="fa-regular fa-eye-slash"></i>
           </button>
@@ -807,8 +807,8 @@
       </div>
 
       <form id="forgotPasswordForm" onsubmit="handleForgotPasswordSubmit(event)" style="padding:24px;">
-        <p style="font-size:13px; color:#4b5563; line-height:20px; margin-bottom:16px;">
-          Nhập địa chỉ email đăng ký StudyWithMe. Hệ thống sẽ gửi hướng dẫn đặt lại mật khẩu qua hộp thư của bạn.
+        <p id="forgot-desc" style="font-size:13px; color:#4b5563; line-height:20px; margin-bottom:16px;">
+          Nhập địa chỉ email đăng ký StudyWithMe. Hệ thống sẽ gửi mã OTP 6 số (hiệu lực 15 phút) qua email của bạn.
         </p>
 
         <div id="forgot-alert" class="alert-banner alert-success hidden" style="margin-bottom:14px;">
@@ -816,9 +816,24 @@
           <span class="alert-text"></span>
         </div>
 
-        <div class="input-group" style="margin-bottom:20px;">
+        <div class="input-group" style="margin-bottom:14px;">
           <i class="fa-regular fa-envelope input-icon"></i>
-          <input type="email" id="forgot-email" placeholder="example@gmail.com" required>
+          <input type="email" id="forgot-email" placeholder="example@gmail.com" minlength="5" maxlength="50" required>
+        </div>
+
+        <div id="forgot-step-2" style="display:none;">
+          <div class="input-group" style="margin-bottom:12px;">
+            <i class="fa-solid fa-shield-halved input-icon"></i>
+            <input type="text" id="forgot-otp" inputmode="numeric" maxlength="6" placeholder="Nhập mã OTP 6 chữ số">
+          </div>
+          <div class="input-group" style="margin-bottom:12px;">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input type="password" id="forgot-new-password" placeholder="Mật khẩu mới (6 - 32 ký tự)" autocomplete="new-password">
+          </div>
+          <div class="input-group" style="margin-bottom:16px;">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input type="password" id="forgot-confirm-password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password">
+          </div>
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -826,7 +841,7 @@
             Hủy bỏ
           </button>
           <button type="submit" id="btn-submit-forgot" style="padding:9px 18px; border-radius:8px; border:none; background:#00658b; color:#ffffff; font-size:13px; font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu
+            <i class="fa-solid fa-paper-plane"></i> Gửi mã OTP
           </button>
         </div>
       </form>
@@ -1185,30 +1200,111 @@
       });
     })();
 
-    // Forgot password modal
+    // Forgot password modal (2-step OTP via SMTP Gmail)
+    let forgotStep = 1;
+
     function openForgotPasswordModal(e) {
       if (e) e.preventDefault();
-      const modal = document.getElementById('forgotPasswordModal');
-      modal.style.display = 'flex';
+      forgotStep = 1;
+      document.getElementById('forgotPasswordModal').style.display = 'flex';
       document.getElementById('forgot-alert').classList.add('hidden');
+      document.getElementById('forgot-step-2').style.display = 'none';
+      document.getElementById('forgot-email').readOnly = false;
+      document.getElementById('forgot-otp').value = '';
+      document.getElementById('forgot-new-password').value = '';
+      document.getElementById('forgot-confirm-password').value = '';
+      const btn = document.getElementById('btn-submit-forgot');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi mã OTP';
     }
 
     function closeForgotPasswordModal() {
-      const modal = document.getElementById('forgotPasswordModal');
-      modal.style.display = 'none';
+      document.getElementById('forgotPasswordModal').style.display = 'none';
     }
 
-    function handleForgotPasswordSubmit(e) {
+    async function handleForgotPasswordSubmit(e) {
       e.preventDefault();
       const email = document.getElementById('forgot-email').value.trim();
       const alertBox = document.getElementById('forgot-alert');
       const alertText = alertBox.querySelector('.alert-text');
       const btn = document.getElementById('btn-submit-forgot');
 
-      alertBox.className = "alert-banner alert-success";
-      alertText.textContent = "Tính năng gửi email đặt lại mật khẩu tự động chưa bật SMTP. Vui lòng liên hệ quản trị viên (admin@studywithme.vn) để hỗ trợ tài khoản: " + email;
-      alertBox.classList.remove('hidden');
-      btn.disabled = false;
+      function showForgotAlert(isSuccess, msg) {
+        alertBox.className = 'alert-banner ' + (isSuccess ? 'alert-success' : 'alert-error');
+        const icon = alertBox.querySelector('i');
+        if (icon) icon.className = isSuccess ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-exclamation';
+        alertText.textContent = msg;
+        alertBox.classList.remove('hidden');
+      }
+
+      if (forgotStep === 1) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+        try {
+          const res = await fetch('/api/auth/quen-mat-khau', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+          });
+          const data = await res.json();
+          if (res.ok && data.thanhCong) {
+            forgotStep = 2;
+            document.getElementById('forgot-email').readOnly = true;
+            document.getElementById('forgot-step-2').style.display = 'block';
+            showForgotAlert(true, data.thongBao || 'Đã gửi mã OTP qua email.');
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Đặt lại mật khẩu';
+          } else {
+            showForgotAlert(false, data.thongBao || data.message || 'Không thể gửi mã OTP.');
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi mã OTP';
+          }
+        } catch (err) {
+          showForgotAlert(false, 'Lỗi kết nối máy chủ. Vui lòng thử lại.');
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi mã OTP';
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
+
+      const otp = document.getElementById('forgot-otp').value.trim();
+      const matKhauMoi = document.getElementById('forgot-new-password').value;
+      const xacNhanMatKhau = document.getElementById('forgot-confirm-password').value;
+
+      if (!/^[0-9]{6}$/.test(otp)) {
+        showForgotAlert(false, 'Mã OTP phải gồm đúng 6 chữ số.');
+        return;
+      }
+      if (matKhauMoi.length < 6 || matKhauMoi.length > 32) {
+        showForgotAlert(false, 'Mật khẩu mới phải từ 6 đến 32 ký tự!');
+        return;
+      }
+      if (matKhauMoi !== xacNhanMatKhau) {
+        showForgotAlert(false, 'Mật khẩu xác nhận không khớp!');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang cập nhật...';
+      try {
+        const res = await fetch('/api/auth/dat-lai-mat-khau', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, otp, matKhauMoi, xacNhanMatKhau })
+        });
+        const data = await res.json();
+        if (res.ok && data.thanhCong) {
+          showForgotAlert(true, data.thongBao || 'Đặt lại mật khẩu thành công!');
+          document.getElementById('login-email').value = email;
+          setTimeout(() => closeForgotPasswordModal(), 1500);
+        } else {
+          showForgotAlert(false, data.thongBao || data.message || 'Không thể đặt lại mật khẩu.');
+        }
+      } catch (err) {
+        showForgotAlert(false, 'Lỗi kết nối máy chủ. Vui lòng thử lại.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Đặt lại mật khẩu';
+      }
     }
   </script>
 </body>

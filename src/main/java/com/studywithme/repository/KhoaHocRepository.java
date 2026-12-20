@@ -106,4 +106,7 @@ public interface KhoaHocRepository extends JpaRepository<KhoaHoc, Long> {
     @Query("SELECT b.chuongHoc.khoaHoc.id, COUNT(b), COALESCE(SUM(b.thoiLuongGiay), 0) " +
            "FROM BaiHoc b WHERE b.chuongHoc.khoaHoc.id IN :ids GROUP BY b.chuongHoc.khoaHoc.id")
     List<Object[]> sumBaiHocStatsGroupByKhoaHocIdIn(@Param("ids") java.util.Collection<Long> ids);
+
+    @EntityGraph(attributePaths = {"giangVien", "giangVien.nguoiDung"})
+    List<KhoaHoc> findAllWithTutorByIdIn(java.util.Collection<Long> ids);
 }

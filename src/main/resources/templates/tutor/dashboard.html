@@ -119,10 +119,13 @@
           </div>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <a th:href="${danhSachLop[0].linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-tertiary-container text-white text-xs font-medium hover:bg-tertiary transition-colors">
+          <a th:if="${danhSachLop[0].linkPhongHoc != null and !danhSachLop[0].linkPhongHoc.isBlank()}" th:href="${danhSachLop[0].linkPhongHoc}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-tertiary-container text-white text-xs font-medium hover:bg-tertiary transition-colors">
             <span class="material-symbols-outlined text-[16px]">videocam</span>
             <span>Vào phòng dạy học</span>
           </a>
+          <span th:if="${danhSachLop[0].linkPhongHoc == null or danhSachLop[0].linkPhongHoc.isBlank()}" class="inline-flex items-center px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant text-xs font-medium">
+            Chưa có link phòng học
+          </span>
         </div>
       </section>
 

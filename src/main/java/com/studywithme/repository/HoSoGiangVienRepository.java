@@ -42,6 +42,9 @@ public interface HoSoGiangVienRepository extends JpaRepository<HoSoGiangVien, Lo
     @EntityGraph(attributePaths = {"nguoiDung"})
     List<HoSoGiangVien> findAllByOrderByNgayTaoDesc();
 
+    @EntityGraph(attributePaths = {"nguoiDung"})
+    List<HoSoGiangVien> findAllWithUserByIdIn(java.util.Collection<Long> ids);
+
     @Override
     @EntityGraph(attributePaths = {"nguoiDung", "danhSachChungChi"})
     Optional<HoSoGiangVien> findById(Long id);

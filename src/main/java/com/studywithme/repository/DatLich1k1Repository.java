@@ -95,4 +95,8 @@ public interface DatLich1k1Repository extends JpaRepository<DatLich1k1, Long> {
     boolean existsByGiangVienIdAndTrangThaiIn(Long giangVienId, java.util.Collection<TrangThaiDatLich> trangThais);
 
     long countByGiangVienIdAndTrangThaiIn(Long giangVienId, java.util.Collection<TrangThaiDatLich> trangThais);
+
+    @Query("SELECT COALESCE(SUM(d.hocPhiCaHoc), 0), COALESCE(SUM(d.phiSanKhauTru), 0), COUNT(d) " +
+           "FROM DatLich1k1 d WHERE d.trangThai IN :trangThais")
+    List<Object[]> sumDoanhThuTheoTrangThaiIn(@Param("trangThais") java.util.Collection<TrangThaiDatLich> trangThais);
 }

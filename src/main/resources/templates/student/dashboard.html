@@ -107,10 +107,13 @@
           </div>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <a th:href="${danhSachDangKy[0].lopHoc.linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary-container transition-colors">
+          <a th:if="${danhSachDangKy[0].lopHoc.linkPhongHoc != null and !danhSachDangKy[0].lopHoc.linkPhongHoc.isBlank()}" th:href="${danhSachDangKy[0].lopHoc.linkPhongHoc}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary-container transition-colors">
             <span class="material-symbols-outlined text-[16px]">videocam</span>
             <span>Vào phòng học</span>
           </a>
+          <span th:if="${danhSachDangKy[0].lopHoc.linkPhongHoc == null or danhSachDangKy[0].lopHoc.linkPhongHoc.isBlank()}" class="inline-flex items-center px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant text-xs font-medium">
+            Chưa có link phòng học
+          </span>
         </div>
       </section>
 
@@ -196,10 +199,13 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <a th:href="${dk.lopHoc.linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-container transition-all flex items-center gap-1">
+                <a th:if="${dk.lopHoc.linkPhongHoc != null and !dk.lopHoc.linkPhongHoc.isBlank()}" th:href="${dk.lopHoc.linkPhongHoc}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-container transition-all flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px]">videocam</span>
                   <span>Vào phòng</span>
                 </a>
+                <span th:if="${dk.lopHoc.linkPhongHoc == null or dk.lopHoc.linkPhongHoc.isBlank()}" class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface-variant text-xs font-semibold">
+                  Chưa có link
+                </span>
               </div>
             </div>
           </div>

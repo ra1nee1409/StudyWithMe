@@ -24,15 +24,15 @@
             vào lớp.</p>
         </div>
         <div class="flex items-center gap-2">
-          <button
-            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1">
+          <button type="button" onclick="shiftScheduleWeek(-1)"
+            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer">
             <span class="material-symbols-outlined text-[16px]">chevron_left</span>
             <span>Tuần trước</span>
           </button>
-          <span class="px-3 py-2 rounded-xl bg-accent-cyan-subtle text-primary font-bold text-xs">Tuần này (Hiện
-            tại)</span>
-          <button
-            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1">
+          <button type="button" id="scheduleWeekLabel" onclick="shiftScheduleWeek(0)" title="Về tuần hiện tại"
+            class="px-3 py-2 rounded-xl bg-accent-cyan-subtle text-primary font-bold text-xs cursor-pointer">Tuần này (Hiện tại)</button>
+          <button type="button" onclick="shiftScheduleWeek(1)"
+            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer">
             <span>Tuần sau</span>
             <span class="material-symbols-outlined text-[16px]">chevron_right</span>
           </button>
@@ -75,9 +75,10 @@
           </a>
         </div>
 
-        <div class="space-y-3">
+        <div class="space-y-3" id="schedule1k1List">
           <div th:each="ca : ${danhSachCaHoc1k1}"
-            class="p-4 rounded-xl bg-surface-container-low/60 border border-surface-container/50 hover:border-primary/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            th:attr="data-session-date=${ca.thoiGianBatDau != null ? #temporals.format(ca.thoiGianBatDau, 'yyyy-MM-dd') : ''}"
+            class="schedule-session-card p-4 rounded-xl bg-surface-container-low/60 border border-surface-container/50 hover:border-primary/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-4">
               <img
                 th:src="${ca.avatarGiangVien ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'}"
@@ -156,18 +157,89 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <a th:href="${dk.lopHoc.linkPhongHoc ?: 'https://meet.google.com/new'}" target="_blank"
+              <a th:if="${dk.lopHoc.linkPhongHoc != null and !dk.lopHoc.linkPhongHoc.isBlank()}"
+                th:href="${dk.lopHoc.linkPhongHoc}" target="_blank" rel="noopener"
                 class="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm">
                 <span class="material-symbols-outlined text-[16px]">videocam</span>
                 <span>Vào Học Ngay</span>
               </a>
+              <span th:if="${dk.lopHoc.linkPhongHoc == null or dk.lopHoc.linkPhongHoc.isBlank()}"
+                class="px-4 py-2 rounded-xl bg-surface-container text-on-surface-variant text-xs font-semibold">
+                Chưa có link phòng học
+              </span>
             </div>
           </div>
         </div>
       </div>
 
+      <p id="scheduleWeekEmpty" class="hidden text-center text-xs text-on-surface-variant py-6 bg-surface-card rounded-2xl border border-dashed border-surface-container/60">
+        Không có ca học 1-1 nào trong tuần này. Bấm "Tuần trước / Tuần sau" hoặc nhấn vào nhãn tuần để quay về tuần hiện tại.
+      </p>
+
     </main>
   </div>
+
+  <script>
+    let scheduleWeekOffset = 0;
+    let scheduleFilterActive = false;
+
+    function getMondayOfWeek(offset) {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1 - day) + offset * 7;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+      monday.setHours(0, 0, 0, 0);
+      return monday;
+    }
+
+    function fmtShortDate(d) {
+      return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
+    function shiftScheduleWeek(delta) {
+      if (delta === 0) {
+        scheduleWeekOffset = 0;
+        scheduleFilterActive = false;
+      } else {
+        scheduleWeekOffset += delta;
+        scheduleFilterActive = true;
+      }
+      const start = getMondayOfWeek(scheduleWeekOffset);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+
+      const label = document.getElementById('scheduleWeekLabel');
+      if (label) {
+        label.textContent = scheduleFilterActive
+          ? ('Tuần ' + fmtShortDate(start) + ' - ' + fmtShortDate(end) + '/' + end.getFullYear())
+          : 'Tuần này (Hiện tại)';
+      }
+
+      const cards = document.querySelectorAll('.schedule-session-card');
+      let visible = 0;
+      cards.forEach(card => {
+        if (!scheduleFilterActive) {
+          card.style.display = '';
+          visible++;
+          return;
+        }
+        const dateStr = card.getAttribute('data-session-date') || '';
+        if (!dateStr) {
+          card.style.display = 'none';
+          return;
+        }
+        const dt = new Date(dateStr + 'T12:00:00');
+        const inWeek = dt >= start && dt <= end;
+        card.style.display = inWeek ? '' : 'none';
+        if (inWeek) visible++;
+      });
+
+      const empty = document.getElementById('scheduleWeekEmpty');
+      if (empty) {
+        empty.classList.toggle('hidden', !scheduleFilterActive || cards.length === 0 || visible > 0);
+      }
+    }
+  </script>
 
 </body>
 

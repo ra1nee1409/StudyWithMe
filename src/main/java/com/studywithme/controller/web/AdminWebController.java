@@ -401,10 +401,17 @@ public class AdminWebController {
     }
 
     @PostMapping({"/profile/doi-mat-khau", "/ho-so/doi-mat-khau"})
-    public String doiMatKhauAdmin(DoiMatKhauRequest request, Principal principal,
+    public String doiMatKhauAdmin(@jakarta.validation.Valid DoiMatKhauRequest request,
+                                  org.springframework.validation.BindingResult bindingResult,
+                                  Principal principal,
                                   HttpServletRequest httpRequest, jakarta.servlet.http.HttpServletResponse httpResponse,
                                   RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
+        if (bindingResult.hasErrors()) {
+            String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("passwordErrorMessage", err != null ? err : "Thông tin mật khẩu không hợp lệ.");
+            return "redirect:/admin/profile";
+        }
         try {
             profileService.doiMatKhau(principal.getName(), request);
             NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());

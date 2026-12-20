@@ -1,6 +1,7 @@
 package com.studywithme.dto.user;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
@@ -12,10 +13,11 @@ import lombok.*;
 public class CapNhatHoSoRequest {
 
     @NotBlank(message = "Họ và tên không được để trống")
-    @Size(max = 100, message = "Họ và tên không được vượt quá 100 ký tự")
+    @Size(min = 2, max = 50, message = "Họ và tên phải từ 2 đến 50 ký tự")
     private String hoTen;
 
-    @Size(max = 15, message = "Số điện thoại không được vượt quá 15 ký tự")
+    @Pattern(regexp = "^$|^[0-9]{10,11}$", message = "Số điện thoại phải gồm 10 đến 11 chữ số")
+    @Size(max = 11, message = "Số điện thoại không được vượt quá 11 chữ số")
     private String soDienThoai;
 
     @Size(max = 500, message = "Đường dẫn ảnh đại diện không hợp lệ")

@@ -2,6 +2,8 @@ package com.studywithme;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studywithme.dto.request.DangKyGiangVienRequest;
+import com.studywithme.dto.request.DangKyRequest;
+import com.studywithme.dto.cart.CheckoutRequest;
 import com.studywithme.dto.tutor.DatCaHoc1k1Request;
 import com.studywithme.dto.user.CapNhatHoSoRequest;
 import com.studywithme.dto.user.DoiMatKhauRequest;
@@ -12,13 +14,16 @@ import com.studywithme.entity.DanhMuc;
 import com.studywithme.entity.DatLich1k1;
 import com.studywithme.entity.DonHang;
 import com.studywithme.entity.HoSoGiangVien;
+import com.studywithme.entity.KhoaHoc;
 import com.studywithme.entity.LichDayGiaSu;
 import com.studywithme.entity.LopHocTrucTuyen;
 import com.studywithme.entity.NguoiDung;
+import com.studywithme.entity.VaiTro;
 import com.studywithme.entity.enums.admin.TrangThaiGiangVien;
 import com.studywithme.entity.enums.admin.TrangThaiXacThuc;
 import com.studywithme.entity.enums.giaovien.LoaiChungChi;
 import com.studywithme.entity.enums.giaovien.ThuTrongTuan;
+import com.studywithme.entity.enums.admin.TrangThaiKhoaHoc;
 import com.studywithme.entity.enums.giaovien.TrangThaiLichDay;
 import com.studywithme.entity.enums.giaovien.TrangThaiLopHoc;
 import com.studywithme.entity.enums.hocvien.TrangThaiDatLich;
@@ -27,6 +32,7 @@ import com.studywithme.entity.enums.shared.LoaiSanPhamDonHang;
 import com.studywithme.entity.enums.shared.PhuongThucThanhToan;
 import com.studywithme.entity.enums.shared.TrangThaiNguoiDung;
 import com.studywithme.entity.enums.shared.TrangThaiThanhToan;
+import com.studywithme.entity.enums.shared.VaiTroName;
 import com.studywithme.repository.ChiTietDonHangRepository;
 import com.studywithme.repository.ChungChiGiangVienRepository;
 import com.studywithme.repository.DangKyLopHocRepository;
@@ -34,16 +40,21 @@ import com.studywithme.repository.DanhMucRepository;
 import com.studywithme.repository.DatLich1k1Repository;
 import com.studywithme.repository.DonHangRepository;
 import com.studywithme.repository.HoSoGiangVienRepository;
+import com.studywithme.repository.KhoaHocRepository;
 import com.studywithme.repository.LichDayGiaSuRepository;
 import com.studywithme.repository.LopHocTrucTuyenRepository;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.repository.VaiTroRepository;
 import com.studywithme.repository.YeuCauRutTienRepository;
 import com.studywithme.security.JwtTokenProvider;
 import com.studywithme.security.UserPrincipal;
+import com.studywithme.service.AuthService;
 import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.FileStorageService;
+import com.studywithme.service.ForgotPasswordService;
 import com.studywithme.service.GiangVienKycService;
 import com.studywithme.service.PayOsService;
+import com.studywithme.service.PaymentService;
 import com.studywithme.service.ProfileService;
 import com.studywithme.service.impl.PayOsServiceImpl;
 import org.junit.jupiter.api.DisplayName;
@@ -61,7 +72,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -136,6 +149,24 @@ class SecurityAuditRegressionTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private AuthService authService;
+
+    @Autowired
+    private PaymentService paymentService;
+
+    @Autowired
+    private VaiTroRepository vaiTroRepository;
+
+    @Autowired
+    private KhoaHocRepository khoaHocRepository;
+
+    @Autowired
+    private jakarta.validation.Validator validator;
+
+    @Autowired
+    private ForgotPasswordService forgotPasswordService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -537,5 +568,89 @@ class SecurityAuditRegressionTest {
                 .andExpect(jsonPath("$.duLieu.tieuDeLop").value("Lớp Toán 12 Nâng Cao Test"));
 
         assertThat(lopHocTrucTuyenRepository.findByGiangVienId(gv.getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Audit #10: Chặn mật khẩu > 32 ký tự ở đăng ký/đổi mật khẩu, kiểm tra giới hạn hồ sơ & chặn giảng viên mua mọi khóa học")
+    void enforcesPasswordFieldLimitsAndBlocksTutorFromBuyingAnyCourse() {
+        // 1. Đăng ký chặn mật khẩu 60 ký tự ("123" x 20), SĐT sai định dạng, họ tên > 50 ký tự
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+        assertThrows(IllegalArgumentException.class, () -> authService.dangKy(DangKyRequest.builder()
+                .hoTen("Test Limit")
+                .email("limit_pw_" + unique + "@test.vn")
+                .matKhau("123".repeat(20))
+                .soDienThoai("0912345678")
+                .build()));
+        assertThrows(IllegalArgumentException.class, () -> authService.dangKy(DangKyRequest.builder()
+                .hoTen("Test Limit")
+                .email("limit_phone_" + unique + "@test.vn")
+                .matKhau("123123")
+                .soDienThoai("09123")
+                .build()));
+        assertThrows(IllegalArgumentException.class, () -> authService.dangKy(DangKyRequest.builder()
+                .hoTen("A".repeat(51))
+                .email("limit_name_" + unique + "@test.vn")
+                .matKhau("123123")
+                .soDienThoai("0912345678")
+                .build()));
+
+        // 2. Bean validation DoiMatKhauRequest chặn mật khẩu > 32 ký tự
+        DoiMatKhauRequest tooLongPw = DoiMatKhauRequest.builder()
+                .matKhauHienTai("123123")
+                .matKhauMoi("p".repeat(33))
+                .xacNhanMatKhau("p".repeat(33))
+                .build();
+        assertThat(validator.validate(tooLongPw)).isNotEmpty();
+
+        // 3. Chặn giảng viên mua mọi khóa học (kể cả khóa của giảng viên khác)
+        VaiTro tutorRole = vaiTroRepository.findByTenVaiTro(VaiTroName.ROLE_GIANG_VIEN)
+                .orElseGet(() -> vaiTroRepository.save(VaiTro.builder().tenVaiTro(VaiTroName.ROLE_GIANG_VIEN).build()));
+        NguoiDung buyerTutor = nguoiDungRepository.save(NguoiDung.builder()
+                .email("buyer_tut_" + unique + "@test.vn")
+                .matKhau(passwordEncoder.encode("123123"))
+                .hoTen("Giảng viên Mua")
+                .danhSachVaiTro(Set.of(tutorRole))
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+        NguoiDung sellerTutorUser = nguoiDungRepository.save(NguoiDung.builder()
+                .email("seller_tut_" + unique + "@test.vn")
+                .matKhau(passwordEncoder.encode("123123"))
+                .hoTen("Giảng viên Bán")
+                .danhSachVaiTro(Set.of(tutorRole))
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+        HoSoGiangVien sellerGv = hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                .nguoiDung(sellerTutorUser)
+                .soDuVi(BigDecimal.ZERO)
+                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                .build());
+        DanhMuc dm = danhMucRepository.findAll().stream().findFirst().orElseThrow();
+        KhoaHoc courseOfOther = khoaHocRepository.save(KhoaHoc.builder()
+                .giangVien(sellerGv)
+                .danhMuc(dm)
+                .tieuDe("Khóa học người khác " + unique)
+                .duongDanSlug("khoa-hoc-nguoi-khac-" + unique)
+                .giaGoc(BigDecimal.valueOf(30000))
+                .trangThai(TrangThaiKhoaHoc.DA_XUAT_BAN)
+                .build());
+
+        CheckoutRequest checkoutReq = new CheckoutRequest();
+        checkoutReq.setCourseIds(List.of(courseOfOther.getId()));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> paymentService.taoDonHangVaLayUrlPayOs(checkoutReq, buyerTutor, "http://localhost:8080"));
+        assertThat(ex.getMessage()).contains("giảng viên");
+    }
+
+    @Test
+    @DisplayName("Audit #11: Quên mật khẩu báo lỗi rõ khi chưa cấu hình SMTP, chặn OTP sai định dạng & chặn mật khẩu mới > 32 ký tự")
+    void forgotPasswordValidatesSmtpOtpAndPasswordLength() {
+        assertThrows(IllegalStateException.class,
+                () -> forgotPasswordService.guiMaOtp("forgot_test@example.com"));
+        assertThrows(IllegalArgumentException.class,
+                () -> forgotPasswordService.datLaiMatKhau("forgot_test@example.com", "12a456", "123123", "123123"));
+        assertThrows(IllegalArgumentException.class,
+                () -> forgotPasswordService.datLaiMatKhau("forgot_test@example.com", "123456", "p".repeat(33), "p".repeat(33)));
+        assertThrows(IllegalArgumentException.class,
+                () -> forgotPasswordService.datLaiMatKhau("forgot_test@example.com", "123456", "123123", "654321"));
     }
 }

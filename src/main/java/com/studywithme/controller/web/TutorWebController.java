@@ -287,10 +287,17 @@ public class TutorWebController {
     }
 
     @PostMapping({"/ho-so/doi-mat-khau", "/profile/doi-mat-khau"})
-    public String doiMatKhau(DoiMatKhauRequest request, Principal principal,
+    public String doiMatKhau(@jakarta.validation.Valid DoiMatKhauRequest request,
+                             org.springframework.validation.BindingResult bindingResult,
+                             Principal principal,
                              HttpServletRequest httpRequest, jakarta.servlet.http.HttpServletResponse httpResponse,
                              RedirectAttributes redirectAttributes) {
         if (principal == null) return "redirect:/login";
+        if (bindingResult.hasErrors()) {
+            String err = bindingResult.getAllErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("passwordErrorMessage", err != null ? err : "Thông tin mật khẩu không hợp lệ.");
+            return "redirect:/tutor/profile";
+        }
         try {
             profileService.doiMatKhau(principal.getName(), request);
             NguoiDung updated = profileService.layThongTinNguoiDung(principal.getName());

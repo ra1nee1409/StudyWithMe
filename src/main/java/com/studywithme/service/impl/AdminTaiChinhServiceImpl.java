@@ -32,6 +32,7 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     private final DonHangRepository donHangRepository;
     private final KhoaHocRepository khoaHocRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
+    private final DatLich1k1Repository datLich1k1Repository;
     private final CauHinhHeThongService cauHinhHeThongService;
 
     @Override
@@ -173,10 +174,25 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
     @Override
     @Transactional(readOnly = true)
     public ThongKeDongTienResponse layThongKeDongTien() {
-        // 1. Tổng tiền vào từ các đơn hàng đã thanh toán (SQL aggregate, không tải toàn bảng)
-        BigDecimal tongTienVao = donHangRepository.sumTongDoanhThu(TrangThaiThanhToan.DA_THANH_TOAN);
-        if (tongTienVao == null) tongTienVao = BigDecimal.ZERO;
+        // 1. Tổng tiền vào từ các đơn hàng đã thanh toán + ca học 1-1 đã ký quỹ / hoàn thành (SQL aggregate)
+        BigDecimal tongTienDonHang = donHangRepository.sumTongDoanhThu(TrangThaiThanhToan.DA_THANH_TOAN);
+        if (tongTienDonHang == null) tongTienDonHang = BigDecimal.ZERO;
         long soDonHangThanhCong = donHangRepository.countByTrangThaiThanhToan(TrangThaiThanhToan.DA_THANH_TOAN);
+
+        BigDecimal tongTien1k1 = BigDecimal.ZERO;
+        BigDecimal phiSan1k1 = BigDecimal.ZERO;
+        long soCa1k1ThanhCong = 0;
+        List<Object[]> stats1k1 = datLich1k1Repository.sumDoanhThuTheoTrangThaiIn(List.of(
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.DA_THANH_TOAN_KY_QUY,
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.DANG_DIEN_RA,
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.HOAN_THANH));
+        if (!stats1k1.isEmpty()) {
+            Object[] row1k1 = stats1k1.get(0);
+            tongTien1k1 = row1k1[0] != null ? (BigDecimal) row1k1[0] : BigDecimal.ZERO;
+            phiSan1k1 = row1k1[1] != null ? (BigDecimal) row1k1[1] : BigDecimal.ZERO;
+            soCa1k1ThanhCong = row1k1[2] != null ? ((Number) row1k1[2]).longValue() : 0L;
+        }
+        BigDecimal tongTienVao = tongTienDonHang.add(tongTien1k1);
 
         // 2. Tổng tiền ra từ các lệnh rút tiền đã chuyển khoản
         BigDecimal tongTienRa = BigDecimal.ZERO;
@@ -189,9 +205,9 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
             }
         }
 
-        // 3. Phí nền tảng giữ lại (theo cấu hình động)
+        // 3. Phí nền tảng giữ lại (đơn hàng theo cấu hình động + phí sàn thực tế lưu trên từng ca 1-1)
         BigDecimal heSoSan = cauHinhHeThongService.layHeSoHoaHongSan();
-        BigDecimal loiNhuanSan = tongTienVao.multiply(heSoSan);
+        BigDecimal loiNhuanSan = tongTienDonHang.multiply(heSoSan).add(phiSan1k1);
 
         // 4. Tổng số dư ví hiện có của các giảng viên
         BigDecimal tongSoDuViGiangVien = hoSoGiangVienRepository.sumTongSoDuVi();
@@ -202,9 +218,9 @@ public class AdminTaiChinhServiceImpl implements AdminTaiChinhService {
                 .tongTienRa(tongTienRa)
                 .loiNhuanSan(loiNhuanSan)
                 .tongSoDuViGiangVien(tongSoDuViGiangVien)
-                .soDonHangThanhCong(soDonHangThanhCong)
+                .soDonHangThanhCong(soDonHangThanhCong + soCa1k1ThanhCong)
                 .soLenhRutThanhCong(soLenhRutThanhCong)
-                .tongSoGiaoDich(soDonHangThanhCong + soLenhRutThanhCong)
+                .tongSoGiaoDich(soDonHangThanhCong + soCa1k1ThanhCong + soLenhRutThanhCong)
                 .build();
     }
 

@@ -450,4 +450,173 @@ class TutorCourseStudioIntegrationTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.status").value("success"));
         }
+
+        @Test
+        @DisplayName("8. Gia sư đổi tên chương học thành công; tên trống trả 400 và gia sư khác trả 403")
+        void testCapNhatTenChuongHoc_ThanhCongVaChanKhongSoHuu() throws Exception {
+                String token = layToken(tutorEmail, rawPassword);
+
+                TaoKhoaHocRequest createReq = TaoKhoaHocRequest.builder()
+                                .tieuDe("Khóa Học Đổi Tên Chương")
+                                .danhMucId(testDanhMucId)
+                                .giaGoc(new BigDecimal("199000"))
+                                .build();
+                MvcResult khResult = mockMvc.perform(post("/api/giang-vien/khoa-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(createReq)))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Number khId = JsonPath.read(khResult.getResponse().getContentAsString(), "$.data.id");
+
+                TaoChuongHocRequest chapReq = TaoChuongHocRequest.builder()
+                                .tieuDeChuong("Chương 1: Tên cũ")
+                                .thuTuSapXep(1)
+                                .build();
+                MvcResult chapResult = mockMvc.perform(post("/api/giang-vien/khoa-hoc/" + khId + "/chuong-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(chapReq)))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Number chapId = JsonPath.read(chapResult.getResponse().getContentAsString(), "$.data.id");
+
+                // 1. Đổi tên hợp lệ -> 200 OK
+                TaoChuongHocRequest renameReq = TaoChuongHocRequest.builder()
+                                .tieuDeChuong("Chương 1: Ôn tập tổng hợp")
+                                .build();
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId)
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(renameReq)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("success"))
+                                .andExpect(jsonPath("$.data.tieuDeChuong").value("Chương 1: Ôn tập tổng hợp"));
+
+                // 2. Tên trống -> 400 Bad Request
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId)
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"tieuDeChuong\":\"   \"}"))
+                                .andExpect(status().isBadRequest());
+
+                // 3. Gia sư khác sửa -> 403 Forbidden
+                VaiTro roleGv = vaiTroRepository.findByTenVaiTro(VaiTroName.ROLE_GIANG_VIEN).orElseThrow();
+                String otherEmail = "other_tutor_chap_" + java.util.UUID.randomUUID().toString().substring(0, 8) + "@studywithme.vn";
+                NguoiDung otherUser = nguoiDungRepository.save(NguoiDung.builder()
+                                .email(otherEmail)
+                                .matKhau(passwordEncoder.encode(rawPassword))
+                                .hoTen("Gia Sư Khác")
+                                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                                .danhSachVaiTro(new HashSet<>(Set.of(roleGv)))
+                                .build());
+                hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                                .nguoiDung(otherUser)
+                                .tieuDeChuyenMon("Toán")
+                                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                                .build());
+                String otherToken = layToken(otherEmail, rawPassword);
+
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId)
+                                .header("Authorization", "Bearer " + otherToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(renameReq)))
+                                .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("9. Gia sư sửa bài học con thành công; link không hợp lệ trả 400 và gia sư khác trả 403")
+        void testCapNhatBaiHoc_ThanhCongVaBaoMat() throws Exception {
+                String token = layToken(tutorEmail, rawPassword);
+
+                TaoKhoaHocRequest createReq = TaoKhoaHocRequest.builder()
+                                .tieuDe("Khóa Học Sửa Bài Con")
+                                .danhMucId(testDanhMucId)
+                                .giaGoc(new BigDecimal("199000"))
+                                .build();
+                MvcResult khResult = mockMvc.perform(post("/api/giang-vien/khoa-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(createReq)))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Number khId = JsonPath.read(khResult.getResponse().getContentAsString(), "$.data.id");
+
+                MvcResult chapResult = mockMvc.perform(post("/api/giang-vien/khoa-hoc/" + khId + "/chuong-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(TaoChuongHocRequest.builder()
+                                                .tieuDeChuong("Chương 1").thuTuSapXep(1).build())))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Number chapId = JsonPath.read(chapResult.getResponse().getContentAsString(), "$.data.id");
+
+                MvcResult lesResult = mockMvc.perform(post("/api/giang-vien/khoa-hoc/chuong-hoc/" + chapId + "/bai-hoc")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(TaoBaiHocRequest.builder()
+                                                .tieuDeBaiHoc("Bài 1 cũ")
+                                                .linkVideo("https://www.youtube.com/watch?v=old12345678")
+                                                .thoiLuongGiay(600)
+                                                .choPhepHocThu(false)
+                                                .thuTuSapXep(1)
+                                                .build())))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                Number baiHocId = JsonPath.read(lesResult.getResponse().getContentAsString(), "$.data.id");
+
+                // 1. Sửa bài học hợp lệ -> 200 OK
+                TaoBaiHocRequest editReq = TaoBaiHocRequest.builder()
+                                .tieuDeBaiHoc("Bài 1: Ôn tập đã cập nhật")
+                                .linkVideo("https://youtu.be/dQw4w9WgXcQ")
+                                .thoiLuongGiay(1800)
+                                .choPhepHocThu(true)
+                                .thuTuSapXep(2)
+                                .build();
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/bai-hoc/" + baiHocId)
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(editReq)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("success"))
+                                .andExpect(jsonPath("$.data.tieuDeBaiHoc").value("Bài 1: Ôn tập đã cập nhật"))
+                                .andExpect(jsonPath("$.data.linkVideo").value("https://youtu.be/dQw4w9WgXcQ"))
+                                .andExpect(jsonPath("$.data.thoiLuongGiay").value(1800))
+                                .andExpect(jsonPath("$.data.choPhepHocThu").value(true))
+                                .andExpect(jsonPath("$.data.thuTuSapXep").value(2));
+
+                // 2. Link video không hợp lệ (javascript: XSS) -> 400 Bad Request
+                TaoBaiHocRequest badUrlReq = TaoBaiHocRequest.builder()
+                                .tieuDeBaiHoc("Bài XSS")
+                                .linkVideo("javascript:alert(1)")
+                                .build();
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/bai-hoc/" + baiHocId)
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(badUrlReq)))
+                                .andExpect(status().isBadRequest());
+
+                // 3. Gia sư khác sửa bài học -> 403 Forbidden
+                VaiTro roleGv = vaiTroRepository.findByTenVaiTro(VaiTroName.ROLE_GIANG_VIEN).orElseThrow();
+                String otherEmail = "other_tutor_les_" + java.util.UUID.randomUUID().toString().substring(0, 8) + "@studywithme.vn";
+                NguoiDung otherUser = nguoiDungRepository.save(NguoiDung.builder()
+                                .email(otherEmail)
+                                .matKhau(passwordEncoder.encode(rawPassword))
+                                .hoTen("Gia Sư Khác")
+                                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                                .danhSachVaiTro(new HashSet<>(Set.of(roleGv)))
+                                .build());
+                hoSoGiangVienRepository.save(HoSoGiangVien.builder()
+                                .nguoiDung(otherUser)
+                                .tieuDeChuyenMon("Toán")
+                                .trangThaiDuyet(TrangThaiGiangVien.DA_DUYET)
+                                .build());
+                String otherToken = layToken(otherEmail, rawPassword);
+
+                mockMvc.perform(put("/api/giang-vien/khoa-hoc/bai-hoc/" + baiHocId)
+                                .header("Authorization", "Bearer " + otherToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(editReq)))
+                                .andExpect(status().isForbidden());
+        }
 }

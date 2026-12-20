@@ -74,6 +74,7 @@ public class AuthServiceImpl implements AuthService {
                 .id(userPrincipal.getId())
                 .email(userPrincipal.getEmail())
                 .hoTen(userPrincipal.getHoTen())
+                .anhDaiDien(userPrincipal.getAnhDaiDien())
                 .danhSachVaiTro(roles)
                 .build();
     }

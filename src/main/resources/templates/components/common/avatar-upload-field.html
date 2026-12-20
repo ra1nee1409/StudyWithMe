@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <!-- Shared Avatar Upload + URL + Live Preview Component (reused by Tutor, Student, Admin profiles) -->
+  <div th:fragment="avatar-field(currentUser, accent)" class="avatar-upload-widget">
+    <label class="block font-bold text-on-surface mb-2">Ảnh đại diện (Tải từ máy hoặc nhập URL)</label>
+    <div class="flex flex-col sm:flex-row items-start gap-4 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
+      <!-- Live Preview Box -->
+      <div class="flex flex-col items-center gap-1.5 shrink-0">
+        <div class="w-20 h-20 rounded-2xl overflow-hidden border border-surface-container shadow-xs flex items-center justify-center text-white font-bold text-xl"
+             th:classappend="${accent == 'tertiary'} ? 'bg-tertiary-container' : 'bg-primary'"
+             data-avatar-box>
+          <img th:if="${currentUser != null && !#strings.isEmpty(#strings.trim(currentUser.anhDaiDien ?: ''))}"
+               th:src="${currentUser.anhDaiDien}"
+               th:alt="${currentUser.tenHienThiNgan}"
+               data-avatar-img
+               class="w-full h-full object-cover" />
+          <img th:unless="${currentUser != null && !#strings.isEmpty(#strings.trim(currentUser.anhDaiDien ?: ''))}"
+               alt="Xem trước ảnh đại diện"
+               data-avatar-img
+               class="w-full h-full object-cover hidden" />
+          <span th:classappend="${currentUser != null && !#strings.isEmpty(#strings.trim(currentUser.anhDaiDien ?: ''))} ? 'hidden' : ''"
+                th:text="${currentUser != null ? currentUser.chuCaiDaiDien : 'U'}"
+                data-avatar-fallback>U</span>
+        </div>
+        <span data-avatar-status class="text-[11px] font-medium text-on-surface-variant text-center max-w-[96px] leading-tight">
+          Ảnh hiện tại
+        </span>
+      </div>
+
+      <!-- Inputs + Undo Preview -->
+      <div class="flex-1 w-full min-w-0 space-y-2">
+        <input type="file" name="avatarFile" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file
+               class="w-full px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:font-bold"
+               th:classappend="${accent == 'tertiary'} ? 'file:bg-tertiary-container/15 file:text-tertiary' : 'file:bg-primary/10 file:text-primary'">
+        <input type="text" name="anhDaiDien" data-avatar-url
+               th:value="${currentUser != null ? currentUser.anhDaiDien : ''}"
+               th:attr="data-initial-url=${currentUser != null && currentUser.anhDaiDien != null ? currentUser.anhDaiDien : ''}"
+               placeholder="https://example.com/avatar.jpg hoặc /uploads/avatars/..."
+               class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-surface-container focus:outline-none focus:ring-1"
+               th:classappend="${accent == 'tertiary'} ? 'focus:ring-tertiary-container' : 'focus:ring-primary'">
+        <div class="flex items-center justify-between gap-2 text-[11px] text-on-surface-variant">
+          <span data-avatar-hint>Chọn ảnh hoặc dán URL để xem trước trước khi nhấn Lưu Thay Đổi.</span>
+          <button type="button" data-avatar-reset
+                  class="hidden shrink-0 px-2.5 py-1 rounded-md border border-surface-container bg-white text-on-surface font-semibold hover:bg-surface-container transition-colors cursor-pointer">
+            Hoàn tác
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function initAvatarPreviewWidgets() {
+        document.querySelectorAll('.avatar-upload-widget').forEach(function (widget) {
+          if (widget.dataset.previewBound === '1') return;
+          widget.dataset.previewBound = '1';
+
+          const fileInput = widget.querySelector('[data-avatar-file]');
+          const urlInput = widget.querySelector('[data-avatar-url]');
+          const imgEl = widget.querySelector('[data-avatar-img]');
+          const fallbackEl = widget.querySelector('[data-avatar-fallback]');
+          const statusEl = widget.querySelector('[data-avatar-status]');
+          const hintEl = widget.querySelector('[data-avatar-hint]');
+          const resetBtn = widget.querySelector('[data-avatar-reset]');
+          const initialUrl = (urlInput && urlInput.dataset.initialUrl || '').trim();
+          let objectUrl = null;
+
+          function revokeObjectUrl() {
+            if (objectUrl) {
+              URL.revokeObjectURL(objectUrl);
+              objectUrl = null;
+            }
+          }
+
+          function showImage(src, statusText, isPending, isError) {
+            if (src) {
+              imgEl.src = src;
+              imgEl.classList.remove('hidden');
+              fallbackEl.classList.add('hidden');
+            } else {
+              imgEl.removeAttribute('src');
+              imgEl.classList.add('hidden');
+              fallbackEl.classList.remove('hidden');
+            }
+            if (statusEl) {
+              statusEl.textContent = statusText;
+              statusEl.className = 'text-[11px] font-medium text-center max-w-[96px] leading-tight '
+                + (isError ? 'text-error' : (isPending ? 'text-primary font-semibold' : 'text-on-surface-variant'));
+            }
+            if (resetBtn) {
+              resetBtn.classList.toggle('hidden', !isPending);
+            }
+          }
+
+          imgEl.onerror = function () {
+            imgEl.classList.add('hidden');
+            fallbackEl.classList.remove('hidden');
+            if (statusEl) {
+              statusEl.textContent = 'Ảnh không tải được';
+              statusEl.className = 'text-[11px] font-semibold text-error text-center max-w-[96px] leading-tight';
+            }
+            if (hintEl) {
+              hintEl.textContent = 'Đường dẫn ảnh không hợp lệ hoặc bị chặn — hãy kiểm tra lại trước khi lưu.';
+            }
+          };
+
+          if (fileInput) {
+            fileInput.addEventListener('change', function () {
+              revokeObjectUrl();
+              const file = fileInput.files && fileInput.files[0];
+              if (!file) {
+                const currentUrl = (urlInput ? urlInput.value : '').trim();
+                showImage(currentUrl, currentUrl !== initialUrl ? 'Xem trước URL mới' : 'Ảnh hiện tại', currentUrl !== initialUrl, false);
+                return;
+              }
+              if (!file.type || !file.type.startsWith('image/')) {
+                showImage(initialUrl, 'File không phải ảnh', false, true);
+                if (hintEl) hintEl.textContent = 'Vui lòng chọn tệp ảnh hợp lệ (JPG, PNG, WEBP, GIF).';
+                fileInput.value = '';
+                return;
+              }
+              objectUrl = URL.createObjectURL(file);
+              showImage(objectUrl, 'Xem trước (chưa lưu)', true, false);
+              if (hintEl) hintEl.textContent = 'Đang xem trước tệp "' + file.name + '". Nhấn Lưu Thay Đổi để xác nhận.';
+            });
+          }
+
+          if (urlInput) {
+            let timer = null;
+            urlInput.addEventListener('input', function () {
+              clearTimeout(timer);
+              timer = setTimeout(function () {
+                if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                  fileInput.value = '';
+                  revokeObjectUrl();
+                }
+                const nextUrl = urlInput.value.trim();
+                const changed = nextUrl !== initialUrl;
+                if (!nextUrl) {
+                  showImage('', changed ? 'Chưa có ảnh' : 'Ảnh hiện tại', changed, false);
+                  if (hintEl) hintEl.textContent = 'Chọn ảnh hoặc dán URL để xem trước trước khi nhấn Lưu Thay Đổi.';
+                  return;
+                }
+                const allowed = /^https?:\/\/.+/i.test(nextUrl) || nextUrl.startsWith('/uploads/avatars/') || nextUrl.startsWith('/images/');
+                if (!allowed || nextUrl.includes('..')) {
+                  showImage('', 'URL không hợp lệ', changed, true);
+                  if (hintEl) hintEl.textContent = 'URL phải bắt đầu bằng http(s)://, /uploads/avatars/ hoặc /images/.';
+                  return;
+                }
+                showImage(nextUrl, changed ? 'Xem trước (chưa lưu)' : 'Ảnh hiện tại', changed, false);
+                if (hintEl) hintEl.textContent = changed ? 'Đang xem trước ảnh từ URL. Nhấn Lưu Thay Đổi để xác nhận.' : 'Ảnh đại diện hiện tại.';
+              }, 200);
+            });
+          }
+
+          if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+              revokeObjectUrl();
+              if (fileInput) fileInput.value = '';
+              if (urlInput) urlInput.value = initialUrl;
+              showImage(initialUrl, 'Ảnh hiện tại', false, false);
+              if (hintEl) hintEl.textContent = 'Đã hoàn tác về ảnh đại diện hiện tại.';
+            });
+          }
+
+          window.addEventListener('beforeunload', revokeObjectUrl);
+        });
+      })();
+    </script>
+  </div>
+</body>
+</html>

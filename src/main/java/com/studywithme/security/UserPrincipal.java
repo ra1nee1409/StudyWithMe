@@ -20,6 +20,7 @@ public class UserPrincipal implements UserDetails {
     private final Long id;
     private final String email;
     private final String hoTen;
+    private final String anhDaiDien;
 
     @JsonIgnore
     private final String matKhau;
@@ -31,9 +32,15 @@ public class UserPrincipal implements UserDetails {
 
     public UserPrincipal(Long id, String email, String hoTen, String matKhau,
                          TrangThaiNguoiDung trangThai, Collection<? extends GrantedAuthority> authorities) {
+        this(id, email, hoTen, null, matKhau, trangThai, authorities);
+    }
+
+    public UserPrincipal(Long id, String email, String hoTen, String anhDaiDien, String matKhau,
+                         TrangThaiNguoiDung trangThai, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.email = email;
         this.hoTen = hoTen;
+        this.anhDaiDien = anhDaiDien;
         this.matKhau = matKhau;
         this.trangThai = trangThai;
         this.authorities = authorities;
@@ -48,6 +55,7 @@ public class UserPrincipal implements UserDetails {
                 nguoiDung.getId(),
                 nguoiDung.getEmail(),
                 nguoiDung.getHoTen(),
+                nguoiDung.getAnhDaiDien(),
                 nguoiDung.getMatKhau(),
                 nguoiDung.getTrangThai(),
                 authorities

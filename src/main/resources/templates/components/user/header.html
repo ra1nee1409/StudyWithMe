@@ -141,11 +141,11 @@
           <div
             class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant shrink-0">
             <div id="nav-user-avatar"
-              class="w-6 h-6 rounded-md bg-primary text-white flex items-center justify-center font-medium text-xs">
+              class="w-6 h-6 rounded-md overflow-hidden bg-primary text-white flex items-center justify-center font-medium text-xs shrink-0">
               U
             </div>
             <span id="nav-user-name"
-              class="font-medium text-xs text-on-surface max-w-[100px] truncate hidden md:inline-block">
+              class="font-medium text-xs text-on-surface max-w-[140px] truncate hidden md:inline-block">
               Người dùng
             </span>
           </div>
@@ -193,7 +193,7 @@
             class="hidden my-4 p-3.5 rounded-2xl bg-surface-container-low border border-surface-container">
             <div class="flex items-center gap-3">
               <div id="drawer-user-avatar"
-                class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base shadow-xs">
+                class="w-10 h-10 rounded-full overflow-hidden bg-primary text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
                 U
               </div>
               <div class="min-w-0 flex-1">
@@ -357,6 +357,51 @@
           }
         }
 
+        function formatShortDisplayName(fullName) {
+          if (!fullName) return 'Người dùng';
+          let cleaned = String(fullName).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\s+/g, ' ');
+          if (!cleaned) return 'Người dùng';
+          cleaned = cleaned.replace(/^((cô|thầy|giảng\s+viên|gia\s+sư|pgs\.?|gs\.?|ts\.?|ths\.?|cn\.?|mr\.?|ms\.?|mrs\.?)\s+)+/iu, '').trim();
+          if (!cleaned) return String(fullName).trim();
+          if (cleaned.toLowerCase().startsWith('quản trị')) return 'Quản Trị Viên';
+          const parts = cleaned.split(/\s+/);
+          return parts.length >= 2 ? (parts[parts.length - 2] + ' ' + parts[parts.length - 1]) : cleaned;
+        }
+
+        function renderHeaderAvatar(el, avatarUrl, shortName) {
+          if (!el) return;
+          const fallbackLetter = (shortName || 'U').trim().charAt(0).toUpperCase() || 'U';
+          const safeUrl = (typeof avatarUrl === 'string' && (/^https?:\/\/.+/i.test(avatarUrl.trim()) || avatarUrl.trim().startsWith('/')))
+            ? avatarUrl.trim() : '';
+          el.textContent = '';
+          if (safeUrl) {
+            const img = document.createElement('img');
+            img.src = safeUrl;
+            img.alt = shortName || 'Avatar';
+            img.className = 'w-full h-full object-cover';
+            img.onerror = function () {
+              el.textContent = fallbackLetter;
+            };
+            el.appendChild(img);
+          } else {
+            el.textContent = fallbackLetter;
+          }
+        }
+
+        function applyUserIdentity(fullName, avatarUrl) {
+          const shortName = formatShortDisplayName(fullName);
+          if (nameEl) {
+            nameEl.textContent = shortName;
+            nameEl.title = fullName || shortName;
+          }
+          if (drawerUserName) {
+            drawerUserName.textContent = shortName;
+            drawerUserName.title = fullName || shortName;
+          }
+          renderHeaderAvatar(avatarEl, avatarUrl, shortName);
+          renderHeaderAvatar(drawerUserAvatar, avatarUrl, shortName);
+        }
+
         function applyRoleButtons(roles) {
           const hasRole = (roleTarget) => Array.isArray(roles) && roles.some(r => {
             const roleName = typeof r === 'string' ? r : (r.tenVaiTro || r.authority || '');
@@ -447,17 +492,13 @@
                 if (drawerGuestActions) drawerGuestActions.classList.add('hidden');
                 if (drawerUserActions) drawerUserActions.classList.remove('hidden');
 
-                if (user.hoTen) {
-                  if (nameEl) nameEl.textContent = user.hoTen;
-                  if (drawerUserName) drawerUserName.textContent = user.hoTen;
-                  const firstLetter = user.hoTen.trim().charAt(0).toUpperCase();
-                  if (avatarEl) avatarEl.textContent = firstLetter;
-                  if (drawerUserAvatar) drawerUserAvatar.textContent = firstLetter;
+                if (user.hoTen || user.anhDaiDien) {
+                  applyUserIdentity(user.hoTen || user.email, user.anhDaiDien);
                 }
 
                 applyRoleButtons(user.roles || []);
 
-                // Đồng bộ lại họ tên & vai trò mới nhất từ /api/auth/me (tránh cache cũ trong localStorage)
+                // Đồng bộ lại họ tên, ảnh đại diện & vai trò mới nhất từ /api/auth/me (tránh cache cũ trong localStorage)
                 fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
                   .then(r => r.ok ? r.json() : null)
                   .then(res => {
@@ -465,16 +506,15 @@
                     if (!me) return;
                     const freshRoles = Array.isArray(me.authorities) ? me.authorities.map(a => a.authority || a) : (user.roles || []);
                     localStorage.setItem('studywithme_user', JSON.stringify({
-                      id: me.id, userId: me.id, hoTen: me.hoTen, email: me.email, roles: freshRoles
+                      id: me.id,
+                      userId: me.id,
+                      hoTen: me.hoTen,
+                      email: me.email,
+                      anhDaiDien: me.anhDaiDien || null,
+                      roles: freshRoles
                     }));
                     applyRoleButtons(freshRoles);
-                    if (me.hoTen) {
-                      if (nameEl) nameEl.textContent = me.hoTen;
-                      if (drawerUserName) drawerUserName.textContent = me.hoTen;
-                      const firstLetter = me.hoTen.trim().charAt(0).toUpperCase();
-                      if (avatarEl) avatarEl.textContent = firstLetter;
-                      if (drawerUserAvatar) drawerUserAvatar.textContent = firstLetter;
-                    }
+                    applyUserIdentity(me.hoTen || me.email, me.anhDaiDien);
                   }).catch(() => {});
               }
             }

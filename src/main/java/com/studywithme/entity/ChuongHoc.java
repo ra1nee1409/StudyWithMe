@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "chuong_hoc")
+@Table(name = "chuong_hoc", indexes = {
+    @Index(name = "idx_chuong_hoc_khoa_hoc", columnList = "khoa_hoc_id")
+})
 @Getter
 @Setter
 @Builder

@@ -17,11 +17,23 @@
         <span class="material-symbols-outlined text-[16px] text-tertiary">calendar_today</span>
         <span id="tutor-header-today-date">Đang cập nhật...</span>
       </div>
-      <!-- Tutor Avatar -->
-      <div id="tutor-header-avatar" class="w-8 h-8 rounded-full bg-tertiary-container flex items-center justify-center text-white font-bold text-xs shadow-xs"
-           th:text="${tutorName != null and tutorName.length() > 0 ? #strings.substring(tutorName, 0, 1).toUpperCase() : 'G'}">
-        G
-      </div>
+      <!-- Tutor Profile Link -->
+      <a th:href="@{/tutor/profile}" th:title="${currentUser != null && currentUser.hoTen != null ? currentUser.hoTen : tutorName}"
+        class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-surface-container transition-all group">
+        <div id="tutor-header-avatar"
+          class="w-8 h-8 rounded-full overflow-hidden bg-tertiary-container flex items-center justify-center text-white font-bold text-xs shadow-xs shrink-0">
+          <img th:if="${currentUser != null && !#strings.isEmpty(#strings.trim(currentUser.anhDaiDien ?: ''))}"
+            th:src="${currentUser.anhDaiDien}" th:alt="${currentUser.tenHienThiNgan}"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+            class="w-full h-full object-cover" />
+          <span th:classappend="${currentUser != null && !#strings.isEmpty(#strings.trim(currentUser.anhDaiDien ?: ''))} ? 'hidden' : ''"
+            th:text="${currentUser != null ? currentUser.chuCaiDaiDien : 'G'}">G</span>
+        </div>
+        <span class="text-xs font-bold text-on-surface hidden lg:inline-block max-w-[140px] truncate group-hover:text-tertiary transition-colors"
+          th:text="${currentUser != null ? currentUser.tenHienThiNgan : (tutorName ?: 'Giảng viên')}">
+          Giảng viên
+        </span>
+      </a>
     </div>
 
     <script>

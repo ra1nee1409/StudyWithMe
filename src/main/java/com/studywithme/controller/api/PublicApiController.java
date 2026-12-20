@@ -2,6 +2,7 @@ package com.studywithme.controller.api;
 
 import com.studywithme.dto.response.ApiResponse;
 import com.studywithme.dto.response.DanhMucResponse;
+import com.studywithme.dto.response.PageResponseDto;
 import com.studywithme.dto.response.TopKhoaHocDto;
 import com.studywithme.entity.BaiHoc;
 import com.studywithme.entity.BannerQuangCao;
@@ -78,7 +79,7 @@ public class PublicApiController {
      * 3. API Tìm kiếm & Lọc khóa học đa tiêu chí phân trang
      */
     @GetMapping("/khoa-hoc")
-    public ResponseEntity<ApiResponse<Page<KhoaHoc>>> locKhoaHoc(
+    public ResponseEntity<ApiResponse<PageResponseDto<KhoaHoc>>> locKhoaHoc(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long danhMucId,
             @RequestParam(required = false) String thePhanLoai,
@@ -104,7 +105,7 @@ public class PublicApiController {
         Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
         Page<KhoaHoc> ketQua = khoaHocService.locKhoaHoc(keyword, danhMucId, thePhanLoai, giaMin, giaMax, soSaoMin, pageable)
                 .map(k -> sanitizePublicKhoaHoc(k, false));
-        return ResponseEntity.ok(ApiResponse.success("Tìm kiếm khóa học thành công", ketQua));
+        return ResponseEntity.ok(ApiResponse.success("Tìm kiếm khóa học thành công", PageResponseDto.from(ketQua)));
     }
 
     /**
@@ -150,7 +151,7 @@ public class PublicApiController {
      * 6. API Tìm kiếm & Lọc danh sách gia sư phân trang
      */
     @GetMapping("/giang-vien")
-    public ResponseEntity<ApiResponse<Page<HoSoGiangVien>>> locGiaSu(
+    public ResponseEntity<ApiResponse<PageResponseDto<HoSoGiangVien>>> locGiaSu(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String loaiChungChi,
             @RequestParam(defaultValue = "0") int page,
@@ -163,7 +164,7 @@ public class PublicApiController {
         int safeSize = Math.min(Math.max(size, 1), 50);
         Pageable pageable = PageRequest.of(Math.max(0, page), safeSize, sortObj);
         Page<HoSoGiangVien> ketQua = giaSuService.locGiaSu(keyword, loaiChungChi, pageable);
-        return ResponseEntity.ok(ApiResponse.success("Tìm kiếm gia sư thành công", ketQua));
+        return ResponseEntity.ok(ApiResponse.success("Tìm kiếm gia sư thành công", PageResponseDto.from(ketQua)));
     }
 
     /**

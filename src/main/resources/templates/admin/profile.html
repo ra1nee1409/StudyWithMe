@@ -77,17 +77,12 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block font-bold text-on-surface mb-1">Số điện thoại liên hệ</label>
-                <input type="tel" name="soDienThoai" th:value="${currentUser != null ? currentUser.soDienThoai : ''}" placeholder="Nhập số điện thoại quản trị" class="w-full px-3 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-primary">
-              </div>
-              <div>
-                <label class="block font-bold text-on-surface mb-1">Ảnh đại diện (Tải từ máy hoặc nhập URL)</label>
-                <input type="file" name="avatarFile" accept="image/jpeg,image/png,image/webp,image/gif" class="w-full px-3 py-1.5 mb-2 rounded-xl bg-surface-container-low border border-surface-container text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-primary/10 file:text-primary file:font-bold">
-                <input type="text" name="anhDaiDien" th:value="${currentUser != null ? currentUser.anhDaiDien : ''}" placeholder="https://example.com/avatar.jpg hoặc /uploads/avatars/..." class="w-full px-3 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-primary">
-              </div>
+            <div>
+              <label class="block font-bold text-on-surface mb-1">Số điện thoại liên hệ</label>
+              <input type="tel" name="soDienThoai" th:value="${currentUser != null ? currentUser.soDienThoai : ''}" placeholder="Nhập số điện thoại quản trị" class="w-full px-3 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:outline-none focus:ring-1 focus:ring-primary">
             </div>
+
+            <div th:replace="~{components/common/avatar-upload-field :: avatar-field(${currentUser}, 'primary')}"></div>
 
             <div class="p-4 rounded-xl bg-surface-container-low border border-surface-container/60 space-y-2">
               <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block">Phạm vi quyền hạn hệ thống</span>

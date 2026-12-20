@@ -73,6 +73,13 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
         log.info("Bắt đầu quy trình xóa vĩnh viễn tài khoản ID #{}, Email: {} khỏi CSDL...", id, user.getEmail());
 
         // 1. Xóa dữ liệu học viên & liên kết theo đúng thứ tự khóa ngoại (bảng con trước don_hang)
+        List<String> studentBookingCodes = jdbcTemplate.queryForList(
+                "SELECT ma_dat_lich FROM dat_lich_1k1 WHERE hoc_vien_id = ?", String.class, id);
+        for (String code : studentBookingCodes) {
+            if (code != null && !code.isBlank()) {
+                jdbcTemplate.update("DELETE FROM thong_bao WHERE noi_dung LIKE ?", "%" + code + "%");
+            }
+        }
         jdbcTemplate.update("DELETE FROM thong_bao WHERE nguoi_dung_id = ?", id);
         jdbcTemplate.update("DELETE FROM dat_lich_1k1 WHERE hoc_vien_id = ?", id);
         jdbcTemplate.update("DELETE FROM tien_do_bai_hoc WHERE nguoi_dung_id = ?", id);

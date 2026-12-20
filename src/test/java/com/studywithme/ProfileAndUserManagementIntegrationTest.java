@@ -172,5 +172,41 @@ class ProfileAndUserManagementIntegrationTest {
                 adminNguoiDungService.xoaNguoiDungVinhVien(admin.getId(), selfEmail)
         );
     }
+
+    @Test
+    @DisplayName("7. Tự xóa tài khoản yêu cầu đúng mật khẩu hiện tại và xóa sạch dữ liệu")
+    void testTuXoaTaiKhoanXacThucMatKhau() {
+        String testEmail = "stu_selfdel_" + UUID.randomUUID().toString().substring(0, 8) + "@test.vn";
+        NguoiDung user = nguoiDungRepository.save(NguoiDung.builder()
+                .email(testEmail)
+                .matKhau(passwordEncoder.encode("SelfDel@123"))
+                .hoTen("Học viên Tự Xóa")
+                .trangThai(TrangThaiNguoiDung.HOAT_DONG)
+                .build());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                profileService.xoaTaiKhoanCuaToi(testEmail, "WrongPass@123")
+        );
+        assertThat(nguoiDungRepository.findById(user.getId())).isPresent();
+
+        profileService.xoaTaiKhoanCuaToi(testEmail, "SelfDel@123");
+        assertThat(nguoiDungRepository.existsByEmail(testEmail)).isFalse();
+    }
+
+    @Test
+    @DisplayName("8. Rút gọn họ tên hiển thị trên header về 'tên đệm + tên' và chữ cái đại diện chính xác")
+    void testRutGonTenHienThiHeader() {
+        assertThat(NguoiDung.rutGonTenHienThi("Cô Nguyễn Thu Hà")).isEqualTo("Thu Hà");
+        assertThat(NguoiDung.rutGonTenHienThi("Thầy Vũ Minh Quân")).isEqualTo("Minh Quân");
+        assertThat(NguoiDung.rutGonTenHienThi("Cô Mai Anh")).isEqualTo("Mai Anh");
+        assertThat(NguoiDung.rutGonTenHienThi("Thầy Đặng Hoàng Nam (Giảng Viên Test)")).isEqualTo("Hoàng Nam");
+        assertThat(NguoiDung.rutGonTenHienThi("Nguyễn Văn Be")).isEqualTo("Văn Be");
+        assertThat(NguoiDung.rutGonTenHienThi("Quản Trị Viên Hệ Thống")).isEqualTo("Quản Trị Viên");
+        assertThat(NguoiDung.rutGonTenHienThi("Hiếu")).isEqualTo("Hiếu");
+
+        NguoiDung gv = NguoiDung.builder().hoTen("Cô Nguyễn Thu Hà").email("thuha@studywithme.vn").build();
+        assertThat(gv.getTenHienThiNgan()).isEqualTo("Thu Hà");
+        assertThat(gv.getChuCaiDaiDien()).isEqualTo("T");
+    }
 }
 

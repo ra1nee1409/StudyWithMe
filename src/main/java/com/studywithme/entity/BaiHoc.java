@@ -9,7 +9,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "bai_hoc")
+@Table(name = "bai_hoc", indexes = {
+    @Index(name = "idx_bai_hoc_chuong_hoc", columnList = "chuong_hoc_id")
+})
 @Getter
 @Setter
 @Builder

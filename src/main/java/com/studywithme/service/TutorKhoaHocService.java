@@ -26,9 +26,13 @@ public interface TutorKhoaHocService {
 
     ChuongHoc themChuongHoc(Long giangVienId, Long khoaHocId, TaoChuongHocRequest request);
 
+    ChuongHoc capNhatChuongHoc(Long giangVienId, Long chuongHocId, TaoChuongHocRequest request);
+
     void xoaChuongHoc(Long giangVienId, Long chuongHocId);
 
     BaiHoc themBaiHoc(Long giangVienId, Long chuongHocId, TaoBaiHocRequest request);
+
+    BaiHoc capNhatBaiHoc(Long giangVienId, Long baiHocId, TaoBaiHocRequest request);
 
     void xoaBaiHoc(Long giangVienId, Long baiHocId);
 }

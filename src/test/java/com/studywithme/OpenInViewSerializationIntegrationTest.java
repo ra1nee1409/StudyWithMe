@@ -67,6 +67,7 @@ class OpenInViewSerializationIntegrationTest {
     @Autowired private ChiTietDonHangRepository chiTietDonHangRepository;
     @Autowired private GhiDanhKhoaHocRepository ghiDanhKhoaHocRepository;
     @Autowired private DatLich1k1Repository datLich1k1Repository;
+    @Autowired private ThongBaoRepository thongBaoRepository;
 
     private MockMvc mockMvc;
 
@@ -108,6 +109,8 @@ class OpenInViewSerializationIntegrationTest {
         KhoaHoc freeCourse = null;
         LopHocTrucTuyen liveClass = null;
         DatLich1k1 booking = null;
+        Long studentCreatedBookingId = null;
+        Long tutorRejectBookingId = null;
         DanhGiaNhanXet review = null;
         DonHang order = null;
         GhiDanhKhoaHoc enrollment = null;
@@ -142,7 +145,8 @@ class OpenInViewSerializationIntegrationTest {
             tutorUser = nguoiDungRepository.save(NguoiDung.builder()
                     .email("oiv_tutor_" + tag + "@test.vn")
                     .matKhau(passwordEncoder.encode(rawPass))
-                    .hoTen("Gia Sư OIV " + tag)
+                    .hoTen("Cô Nguyễn Thu Hà")
+                    .anhDaiDien("/images/logo-icon.png")
                     .trangThai(TrangThaiNguoiDung.HOAT_DONG)
                     .danhSachVaiTro(new HashSet<>(Set.of(roleTutor, roleStudent)))
                     .build());
@@ -330,7 +334,7 @@ class OpenInViewSerializationIntegrationTest {
             mockMvc.perform(get("/api/public/giang-vien/" + tutorProfile.getId()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.thanhCong").value(true))
-                    .andExpect(jsonPath("$.duLieu.nguoiDung.hoTen").value("Gia Sư OIV " + tag))
+                    .andExpect(jsonPath("$.duLieu.nguoiDung.hoTen").value("Cô Nguyễn Thu Hà"))
                     .andExpect(jsonPath("$.duLieu.nguoiDung.matKhau").doesNotExist());
 
             mockMvc.perform(get("/api/public/giang-vien/" + tutorProfile.getId() + "/lop-hoc"))
@@ -396,6 +400,25 @@ class OpenInViewSerializationIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("</html>")));
 
+            // 5b. Profile pages (avatar preview widget + short display name + avatar in header + /api/auth/me)
+            mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tutorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duLieu.anhDaiDien").value("/images/logo-icon.png"));
+
+            mockMvc.perform(get("/tutor/profile").header("Authorization", "Bearer " + tutorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("avatar-upload-widget")))
+                    .andExpect(content().string(containsString("Thu Hà")))
+                    .andExpect(content().string(containsString("/images/logo-icon.png")));
+
+            mockMvc.perform(get("/student/profile").header("Authorization", "Bearer " + studentToken))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("avatar-upload-widget")));
+
+            mockMvc.perform(get("/admin/profile").header("Authorization", "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("avatar-upload-widget")));
+
             // 6. Regression checks: public aliases, sort/filter, free course pricing, ApiResponse.success, 1k1 open-in-view, ownership 403, invalid param 400
             mockMvc.perform(get("/dang-nhap")).andExpect(status().isOk());
             mockMvc.perform(get("/dang-ky")).andExpect(status().isOk());
@@ -437,9 +460,65 @@ class OpenInViewSerializationIntegrationTest {
                             .header("Authorization", "Bearer " + adminToken))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.success").value(false));
+
+            // 7. Regression open-in-view=false: tạo & hủy ca 1-1 có monHoc qua REST API (không LazyInitializationException 500)
+            LocalDateTime slot1Start = LocalDateTime.now().plusDays(4).withHour(14).withMinute(0).withSecond(0).withNano(0);
+            String createBookingBody = String.format(
+                    "{\"giangVienId\":%d,\"monHocId\":%d,\"thoiGianBatDau\":\"%s\",\"thoiGianKetThuc\":\"%s\",\"hocPhiCaHoc\":150000,\"ghiChuHocVien\":\"OIV create\"}",
+                    tutorProfile.getId(), childCat.getId(), slot1Start, slot1Start.plusHours(1));
+            MvcResult createdBookingRes = mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1")
+                            .header("Authorization", "Bearer " + studentToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(createBookingBody))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.duLieu.tenHocVien").value("Học Viên OIV " + tag))
+                    .andExpect(jsonPath("$.duLieu.tenMonHoc").value("Môn OIV " + tag))
+                    .andReturn();
+            studentCreatedBookingId = ((Number) JsonPath.read(createdBookingRes.getResponse().getContentAsString(), "$.duLieu.id")).longValue();
+
+            mockMvc.perform(put("/api/hoc-vien/dat-lich-1k1/" + studentCreatedBookingId + "/huy")
+                            .header("Authorization", "Bearer " + studentToken)
+                            .param("lyDoHuy", "OIV cancel check"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.duLieu.trangThai").value("DA_HUY"))
+                    .andExpect(jsonPath("$.duLieu.tenHocVien").value("Học Viên OIV " + tag))
+                    .andExpect(jsonPath("$.duLieu.tenGiangVien").value("Cô Nguyễn Thu Hà"))
+                    .andExpect(jsonPath("$.duLieu.tenMonHoc").value("Môn OIV " + tag));
+
+            LocalDateTime slot2Start = LocalDateTime.now().plusDays(5).withHour(15).withMinute(0).withSecond(0).withNano(0);
+            String createBooking2Body = String.format(
+                    "{\"giangVienId\":%d,\"monHocId\":%d,\"thoiGianBatDau\":\"%s\",\"thoiGianKetThuc\":\"%s\",\"hocPhiCaHoc\":150000,\"ghiChuHocVien\":\"OIV tutor action\"}",
+                    tutorProfile.getId(), childCat.getId(), slot2Start, slot2Start.plusHours(1));
+            MvcResult createdBooking2Res = mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1")
+                            .header("Authorization", "Bearer " + studentToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(createBooking2Body))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            tutorRejectBookingId = ((Number) JsonPath.read(createdBooking2Res.getResponse().getContentAsString(), "$.duLieu.id")).longValue();
+
+            mockMvc.perform(post("/api/tutor/ca-hoc/" + tutorRejectBookingId + "/phan-hoi")
+                            .header("Authorization", "Bearer " + tutorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"chapNhan\":true}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duLieu.trangThai").value("CHO_THANH_TOAN"))
+                    .andExpect(jsonPath("$.duLieu.tenMonHoc").value("Môn OIV " + tag));
+
+            mockMvc.perform(post("/api/tutor/ca-hoc/" + tutorRejectBookingId + "/huy")
+                            .header("Authorization", "Bearer " + tutorToken)
+                            .param("lyDoHuy", "OIV tutor cancel"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duLieu.trangThai").value("DA_HUY"))
+                    .andExpect(jsonPath("$.duLieu.tenHocVien").value("Học Viên OIV " + tag));
         } finally {
             // Dọn sạch dữ liệu test theo đúng thứ tự khóa ngoại
-            if (booking != null) datLich1k1Repository.deleteById(booking.getId());
+            if (tutorProfile != null) {
+                datLich1k1Repository.deleteAll(datLich1k1Repository.findByGiangVienIdOrderByThoiGianBatDauDesc(tutorProfile.getId()));
+            }
+            if (booking != null && datLich1k1Repository.existsById(booking.getId())) datLich1k1Repository.deleteById(booking.getId());
             if (review != null) danhGiaNhanXetRepository.deleteById(review.getId());
             if (classReg != null) dangKyLopHocRepository.deleteById(classReg.getId());
             if (enrollment != null) ghiDanhKhoaHocRepository.deleteById(enrollment.getId());
@@ -449,9 +528,17 @@ class OpenInViewSerializationIntegrationTest {
             if (course != null) khoaHocRepository.deleteById(course.getId());
             if (otherTutorProfile != null) hoSoGiangVienRepository.deleteById(otherTutorProfile.getId());
             if (tutorProfile != null) hoSoGiangVienRepository.deleteById(tutorProfile.getId());
-            if (studentUser != null) nguoiDungRepository.deleteById(studentUser.getId());
+            if (studentUser != null) {
+                thongBaoRepository.deleteAll(thongBaoRepository.findByNguoiDungIdOrderByThoiGianTaoDesc(
+                        studentUser.getId(), org.springframework.data.domain.Pageable.unpaged()));
+                nguoiDungRepository.deleteById(studentUser.getId());
+            }
             if (otherTutorUser != null) nguoiDungRepository.deleteById(otherTutorUser.getId());
-            if (tutorUser != null) nguoiDungRepository.deleteById(tutorUser.getId());
+            if (tutorUser != null) {
+                thongBaoRepository.deleteAll(thongBaoRepository.findByNguoiDungIdOrderByThoiGianTaoDesc(
+                        tutorUser.getId(), org.springframework.data.domain.Pageable.unpaged()));
+                nguoiDungRepository.deleteById(tutorUser.getId());
+            }
             if (adminUser != null) nguoiDungRepository.deleteById(adminUser.getId());
             if (childCat != null) danhMucRepository.deleteById(childCat.getId());
             if (rootCat != null) danhMucRepository.deleteById(rootCat.getId());

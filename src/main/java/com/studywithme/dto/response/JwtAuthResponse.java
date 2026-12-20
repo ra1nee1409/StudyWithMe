@@ -18,17 +18,23 @@ public class JwtAuthResponse {
     private Long id;
     private String email;
     private String hoTen;
+    private String anhDaiDien;
     private List<String> danhSachVaiTro;
 
     public JwtAuthResponse() {
     }
 
     public JwtAuthResponse(String tokenType, String accessToken, Long id, String email, String hoTen, List<String> danhSachVaiTro) {
+        this(tokenType, accessToken, id, email, hoTen, null, danhSachVaiTro);
+    }
+
+    public JwtAuthResponse(String tokenType, String accessToken, Long id, String email, String hoTen, String anhDaiDien, List<String> danhSachVaiTro) {
         this.tokenType = tokenType;
         this.accessToken = accessToken;
         this.id = id;
         this.email = email;
         this.hoTen = hoTen;
+        this.anhDaiDien = anhDaiDien;
         this.danhSachVaiTro = danhSachVaiTro;
     }
 

@@ -943,6 +943,7 @@
             userId: payload.id || payload.userId,
             hoTen: payload.hoTen,
             email: payload.email,
+            anhDaiDien: payload.anhDaiDien || null,
             roles: roles
           }));
 
@@ -1070,6 +1071,7 @@
                   userId: loginPayload.id || loginPayload.userId,
                   hoTen: loginPayload.hoTen,
                   email: loginPayload.email,
+                  anhDaiDien: loginPayload.anhDaiDien || null,
                   roles: roles
                 }));
                 setTimeout(() => {

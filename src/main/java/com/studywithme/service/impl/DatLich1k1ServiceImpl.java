@@ -26,6 +26,7 @@ import com.studywithme.service.DatLich1k1Service;
 import com.studywithme.service.ThongBaoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -195,7 +196,23 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             log.warn("Không thể gửi thông báo ca học mới tới gia sư: {}", e.getMessage());
         }
 
-        return saved;
+        return khoiTaoQuanHe(saved);
+    }
+
+    /**
+     * Khởi tạo các quan hệ lazy cần cho DatLich1k1Dto.fromEntity() trước khi thoát transaction (open-in-view=false).
+     */
+    private DatLich1k1 khoiTaoQuanHe(DatLich1k1 caHoc) {
+        if (caHoc == null) {
+            return null;
+        }
+        Hibernate.initialize(caHoc.getHocVien());
+        if (caHoc.getGiangVien() != null) {
+            Hibernate.initialize(caHoc.getGiangVien());
+            Hibernate.initialize(caHoc.getGiangVien().getNguoiDung());
+        }
+        Hibernate.initialize(caHoc.getMonHoc());
+        return caHoc;
     }
 
     @Override
@@ -249,7 +266,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             log.warn("Lỗi khi gửi thông báo phản hồi ca học: {}", e.getMessage());
         }
 
-        return saved;
+        return khoiTaoQuanHe(saved);
     }
 
     @Override
@@ -272,7 +289,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         }
 
         caHoc.setLinkPhongHoc(link);
-        return datLich1k1Repository.save(caHoc);
+        return khoiTaoQuanHe(datLich1k1Repository.save(caHoc));
     }
 
     @Override
@@ -283,7 +300,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
             log.info("Ca hoc 1-1 ma {} da duoc xac nhan ky quy truoc do (Idempotency check), bo qua xu ly lap.", caHoc.getMaDatLich());
-            return caHoc;
+            return khoiTaoQuanHe(caHoc);
         }
 
         if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN
@@ -315,7 +332,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             log.warn("Lỗi khi gửi thông báo ký quỹ ca học: {}", e.getMessage());
         }
 
-        return saved;
+        return khoiTaoQuanHe(saved);
     }
 
     @Override
@@ -395,7 +412,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         }
 
         if (caHoc.getTrangThai() == TrangThaiDatLich.DA_THANH_TOAN_KY_QUY) {
-            return caHoc;
+            return khoiTaoQuanHe(caHoc);
         }
         if (caHoc.getTrangThai() != TrangThaiDatLich.CHO_THANH_TOAN) {
             throw new IllegalArgumentException("Ca học phải được gia sư chấp nhận và ở trạng thái chờ thanh toán trước khi ký quỹ!");
@@ -415,7 +432,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         caHoc.setTrangThai(TrangThaiDatLich.DA_THANH_TOAN_KY_QUY);
         log.info("Hoc vien ID {} da thanh toan ky quy thanh cong ca hoc 1-1 ma {}", hocVienId, caHoc.getMaDatLich());
-        return datLich1k1Repository.save(caHoc);
+        return khoiTaoQuanHe(datLich1k1Repository.save(caHoc));
     }
 
     @Override
@@ -435,7 +452,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
         caHoc.setDanhGiaSao(Math.max(1, Math.min(5, soSao)));
         caHoc.setNhanXetHocVien(nhanXet != null ? nhanXet.trim() : "");
         log.info("Hoc vien ID {} da danh gia {} sao cho ca hoc 1-1 ma {}", hocVienId, soSao, caHoc.getMaDatLich());
-        return datLich1k1Repository.save(caHoc);
+        return khoiTaoQuanHe(datLich1k1Repository.save(caHoc));
     }
 
     @Override
@@ -506,7 +523,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             log.warn("Lỗi khi gửi thông báo hoàn tất ca học: {}", e.getMessage());
         }
 
-        return saved;
+        return khoiTaoQuanHe(saved);
     }
 
     @Override
@@ -540,7 +557,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
 
         caHoc.setTrangThai(TrangThaiDatLich.DA_HUY);
         log.info("Hoc vien ID {} da huy ca hoc 1-1 ma {}", hocVienId, caHoc.getMaDatLich());
-        return datLich1k1Repository.save(caHoc);
+        return khoiTaoQuanHe(datLich1k1Repository.save(caHoc));
     }
 
     @Override
@@ -582,7 +599,7 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
             log.warn("Lỗi gửi thông báo gia sư hủy ca: {}", e.getMessage());
         }
 
-        return datLich1k1Repository.save(caHoc);
+        return khoiTaoQuanHe(datLich1k1Repository.save(caHoc));
     }
 
     @Override

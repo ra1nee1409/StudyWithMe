@@ -11,7 +11,9 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "chi_tiet_don_hang")
+@Table(name = "chi_tiet_don_hang", indexes = {
+    @Index(name = "idx_chi_tiet_don_hang_don_hang", columnList = "don_hang_id")
+})
 @Getter
 @Setter
 @Builder

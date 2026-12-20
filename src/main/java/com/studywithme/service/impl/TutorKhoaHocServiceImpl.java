@@ -218,6 +218,25 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
 
     @Override
     @Transactional
+    public ChuongHoc capNhatChuongHoc(Long giangVienId, Long chuongHocId, TaoChuongHocRequest request) {
+        ChuongHoc chuong = chuongHocRepository.findById(chuongHocId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương học #" + chuongHocId));
+
+        kiemTraQuyenSoHuu(chuong.getKhoaHoc(), giangVienId);
+
+        chuong.setTieuDeChuong(request.getTieuDeChuong().trim());
+        if (request.getThuTuSapXep() != null && request.getThuTuSapXep() > 0) {
+            chuong.setThuTuSapXep(request.getThuTuSapXep());
+        }
+        ChuongHoc saved = chuongHocRepository.save(chuong);
+        if (saved.getDanhSachBaiHoc() != null) {
+            saved.getDanhSachBaiHoc().size();
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional
     public void xoaChuongHoc(Long giangVienId, Long chuongHocId) {
         ChuongHoc chuong = chuongHocRepository.findById(chuongHocId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương học #" + chuongHocId));
@@ -251,13 +270,43 @@ public class TutorKhoaHocServiceImpl implements TutorKhoaHocService {
         BaiHoc baiHoc = BaiHoc.builder()
                 .chuongHoc(chuong)
                 .tieuDeBaiHoc(request.getTieuDeBaiHoc().trim())
-                .linkVideo(request.getLinkVideo().trim())
+                .linkVideo(chuanHoaLinkVideo(request.getLinkVideo()))
                 .thoiLuongGiay(thoiLuong)
                 .choPhepHocThu(request.getChoPhepHocThu() != null ? request.getChoPhepHocThu() : false)
                 .thuTuSapXep(thuTu)
                 .build();
 
         return baiHocRepository.save(baiHoc);
+    }
+
+    @Override
+    @Transactional
+    public BaiHoc capNhatBaiHoc(Long giangVienId, Long baiHocId, TaoBaiHocRequest request) {
+        BaiHoc baiHoc = baiHocRepository.findById(baiHocId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài học #" + baiHocId));
+
+        kiemTraQuyenSoHuu(baiHoc.getChuongHoc().getKhoaHoc(), giangVienId);
+
+        baiHoc.setTieuDeBaiHoc(request.getTieuDeBaiHoc().trim());
+        baiHoc.setLinkVideo(chuanHoaLinkVideo(request.getLinkVideo()));
+        if (request.getThoiLuongGiay() != null && request.getThoiLuongGiay() >= 0) {
+            baiHoc.setThoiLuongGiay(request.getThoiLuongGiay());
+        }
+        if (request.getChoPhepHocThu() != null) {
+            baiHoc.setChoPhepHocThu(request.getChoPhepHocThu());
+        }
+        if (request.getThuTuSapXep() != null && request.getThuTuSapXep() > 0) {
+            baiHoc.setThuTuSapXep(request.getThuTuSapXep());
+        }
+        return baiHocRepository.save(baiHoc);
+    }
+
+    private String chuanHoaLinkVideo(String rawLink) {
+        String link = rawLink != null ? rawLink.trim() : "";
+        if (!link.matches("(?i)^https?://.+")) {
+            throw new IllegalArgumentException("Đường dẫn video bài học phải bắt đầu bằng http:// hoặc https://");
+        }
+        return link;
     }
 
     @Override

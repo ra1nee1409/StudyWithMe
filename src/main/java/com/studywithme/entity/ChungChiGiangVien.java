@@ -15,7 +15,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "chung_chi_giang_vien")
+@Table(name = "chung_chi_giang_vien", indexes = {
+    @Index(name = "idx_chung_chi_giang_vien", columnList = "giang_vien_id")
+})
 @Getter
 @Setter
 @Builder

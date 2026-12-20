@@ -175,4 +175,54 @@ public class NguoiDung {
         }
         this.danhSachVaiTro.add(vaiTro);
     }
+
+    private static final java.util.regex.Pattern PAREN_SUFFIX_PATTERN =
+            java.util.regex.Pattern.compile("\\s*\\([^)]*\\)\\s*$");
+    private static final java.util.regex.Pattern WHITESPACE_PATTERN =
+            java.util.regex.Pattern.compile("\\s+");
+    private static final java.util.regex.Pattern HONORIFIC_PREFIX_PATTERN =
+            java.util.regex.Pattern.compile(
+                    "^((cô|thầy|giảng\\s+viên|gia\\s+sư|pgs\\.?|gs\\.?|ts\\.?|ths\\.?|cn\\.?|mr\\.?|ms\\.?|mrs\\.?)\\s+)+",
+                    java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+
+    /**
+     * Rút gọn họ tên hiển thị trên thanh điều hướng chỉ còn "tên đệm + tên" (VD: "Cô Nguyễn Thu Hà" -> "Thu Hà").
+     */
+    public static String rutGonTenHienThi(String fullName) {
+        if (fullName == null) {
+            return "";
+        }
+        String cleaned = WHITESPACE_PATTERN.matcher(
+                PAREN_SUFFIX_PATTERN.matcher(fullName).replaceAll("").trim()
+        ).replaceAll(" ");
+        if (cleaned.isEmpty()) {
+            return "";
+        }
+        cleaned = HONORIFIC_PREFIX_PATTERN.matcher(cleaned).replaceFirst("").trim();
+        if (cleaned.isEmpty()) {
+            return fullName.trim();
+        }
+        if (cleaned.toLowerCase(java.util.Locale.ROOT).startsWith("quản trị")) {
+            return "Quản Trị Viên";
+        }
+        String[] parts = WHITESPACE_PATTERN.split(cleaned);
+        if (parts.length >= 2) {
+            return parts[parts.length - 2] + " " + parts[parts.length - 1];
+        }
+        return cleaned;
+    }
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public String getTenHienThiNgan() {
+        String shortName = rutGonTenHienThi(this.hoTen);
+        return !shortName.isEmpty() ? shortName : (this.email != null ? this.email : "Người dùng");
+    }
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public String getChuCaiDaiDien() {
+        String shortName = getTenHienThiNgan().trim();
+        return shortName.isEmpty() ? "U" : shortName.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+    }
 }

@@ -14,7 +14,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "lich_su_vi_tien")
+@Table(name = "lich_su_vi_tien", indexes = {
+    @Index(name = "idx_lich_su_vi_tien_giang_vien", columnList = "giang_vien_id")
+})
 @Getter
 @Setter
 @Builder

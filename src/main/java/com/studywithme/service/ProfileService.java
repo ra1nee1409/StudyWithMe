@@ -21,5 +21,10 @@ public interface ProfileService {
      * Đổi mật khẩu tài khoản người dùng
      */
     void doiMatKhau(String email, DoiMatKhauRequest request);
+
+    /**
+     * Người dùng tự xóa tài khoản của chính mình (yêu cầu xác thực mật khẩu hiện tại, chặn tài khoản Quản trị)
+     */
+    void xoaTaiKhoanCuaToi(String email, String matKhauHienTai);
 }
 

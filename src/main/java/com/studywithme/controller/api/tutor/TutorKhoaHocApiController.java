@@ -117,6 +117,18 @@ public class TutorKhoaHocApiController {
     }
 
     /**
+     * Cập nhật tên (hoặc thứ tự) chương học
+     */
+    @PutMapping("/chuong-hoc/{chuongId}")
+    public ResponseEntity<ApiResponse<ChuongHoc>> capNhatChuongHoc(@PathVariable Long chuongId,
+                                                                   @Valid @RequestBody TaoChuongHocRequest request,
+                                                                   Principal principal) {
+        HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
+        ChuongHoc chuong = tutorKhoaHocService.capNhatChuongHoc(gv.getId(), chuongId, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật chương học thành công", chuong));
+    }
+
+    /**
      * Xóa chương học
      */
     @DeleteMapping("/chuong-hoc/{chuongId}")
@@ -136,6 +148,18 @@ public class TutorKhoaHocApiController {
         HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
         BaiHoc baiHoc = tutorKhoaHocService.themBaiHoc(gv.getId(), chuongId, request);
         return ResponseEntity.ok(ApiResponse.success("Thêm bài học thành công", baiHoc));
+    }
+
+    /**
+     * Cập nhật nội dung bài học (tiêu đề, link video, thời lượng, học thử, thứ tự)
+     */
+    @PutMapping("/bai-hoc/{baiHocId}")
+    public ResponseEntity<ApiResponse<BaiHoc>> capNhatBaiHoc(@PathVariable Long baiHocId,
+                                                             @Valid @RequestBody TaoBaiHocRequest request,
+                                                             Principal principal) {
+        HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
+        BaiHoc baiHoc = tutorKhoaHocService.capNhatBaiHoc(gv.getId(), baiHocId, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật bài học thành công", baiHoc));
     }
 
     /**

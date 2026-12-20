@@ -74,5 +74,20 @@ public class ProfileApiController {
         profileService.doiMatKhau(principal.getName(), request);
         return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công."));
     }
+
+    /**
+     * API Tự xóa tài khoản cá nhân (yêu cầu xác thực mật khẩu hiện tại)
+     */
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<String>> xoaTaiKhoanCuaToi(
+            @RequestBody(required = false) Map<String, String> body,
+            Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập."));
+        }
+        String matKhauHienTai = body != null ? body.get("matKhauHienTai") : null;
+        profileService.xoaTaiKhoanCuaToi(principal.getName(), matKhauHienTai);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa tài khoản thành công."));
+    }
 }
 

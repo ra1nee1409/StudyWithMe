@@ -13,7 +13,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "yeu_cau_rut_tien")
+@Table(name = "yeu_cau_rut_tien", indexes = {
+    @Index(name = "idx_yeu_cau_rut_tien_giang_vien", columnList = "giang_vien_id"),
+    @Index(name = "idx_yeu_cau_rut_tien_trang_thai", columnList = "trang_thai")
+})
 @Getter
 @Setter
 @Builder

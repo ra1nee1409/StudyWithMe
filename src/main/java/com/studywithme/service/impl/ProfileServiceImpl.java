@@ -7,6 +7,7 @@ import com.studywithme.entity.NguoiDung;
 import com.studywithme.exception.ResourceNotFoundException;
 import com.studywithme.repository.HoSoGiangVienRepository;
 import com.studywithme.repository.NguoiDungRepository;
+import com.studywithme.service.AdminNguoiDungService;
 import com.studywithme.service.FileStorageService;
 import com.studywithme.service.ProfileService;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class ProfileServiceImpl implements ProfileService {
     private final HoSoGiangVienRepository hoSoGiangVienRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
+    private final AdminNguoiDungService adminNguoiDungService;
 
     @Override
     @Transactional(readOnly = true)
@@ -113,6 +115,20 @@ public class ProfileServiceImpl implements ProfileService {
         user.setMatKhau(passwordEncoder.encode(request.getMatKhauMoi()));
         nguoiDungRepository.save(user);
         log.info("Đổi mật khẩu thành công cho tài khoản: {}", email);
+    }
+
+    @Override
+    @Transactional
+    public void xoaTaiKhoanCuaToi(String email, String matKhauHienTai) {
+        if (matKhauHienTai == null || matKhauHienTai.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập mật khẩu hiện tại để xác nhận xóa tài khoản.");
+        }
+        NguoiDung user = layThongTinNguoiDung(email);
+        if (!passwordEncoder.matches(matKhauHienTai, user.getMatKhau())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác.");
+        }
+        adminNguoiDungService.xoaNguoiDungVinhVien(user.getId(), null);
+        log.info("Người dùng {} (ID #{}) đã tự xóa tài khoản thành công.", email, user.getId());
     }
 }
 

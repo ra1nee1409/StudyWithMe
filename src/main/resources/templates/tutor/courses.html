@@ -554,7 +554,7 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 4: THÊM BÀI HỌC VÀO CHƯƠNG ==================== -->
+  <!-- ==================== MODAL 4: THÊM / SỬA BÀI HỌC VIDEO ==================== -->
   <div id="modal-add-lesson" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-surface-card rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-surface-container space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-surface-container/40">
@@ -562,15 +562,16 @@
           <div class="w-8 h-8 rounded-lg bg-tertiary-container/15 text-tertiary flex items-center justify-center">
             <span class="material-symbols-outlined text-[18px]">smart_display</span>
           </div>
-          <h3 class="text-base font-bold text-on-surface">Thêm Bài Học Video Mới</h3>
+          <h3 id="lessonModalTitle" class="text-base font-bold text-on-surface">Thêm Bài Học Video Mới</h3>
         </div>
         <button onclick="closeModal('modal-add-lesson')" class="p-1 rounded-lg hover:bg-surface-container text-outline">
           <span class="material-symbols-outlined text-[20px]">close</span>
         </button>
       </div>
 
-      <form id="form-add-lesson" onsubmit="handleCreateLesson(event)" class="space-y-4 text-xs">
+      <form id="form-add-lesson" onsubmit="handleSaveLesson(event)" class="space-y-4 text-xs">
         <input type="hidden" id="lessonChapterId">
+        <input type="hidden" id="lessonEditId">
 
         <div>
           <label class="block font-bold text-on-surface mb-1">Tiêu đề bài học <span class="text-primary">*</span></label>
@@ -669,6 +670,10 @@
     function closeModal(id) {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
+      if (id === 'modal-add-lesson') {
+        const iframe = document.getElementById('videoPreviewIframe');
+        if (iframe) iframe.src = '';
+      }
     }
 
     /* Tab Filter */
@@ -730,6 +735,7 @@
         iframe.src = 'https://www.youtube.com/embed/' + videoId;
         box.classList.remove('hidden');
       } else if (box) {
+        if (iframe) iframe.src = '';
         box.classList.add('hidden');
       }
     }
@@ -999,22 +1005,38 @@
         return;
       }
 
+      let currentLessonsById = {};
+      window.__currentLessonsById = currentLessonsById;
+      window.__currentChapterLessonCounts = {};
+
       let html = '';
       chapters.forEach((chap, cIdx) => {
         const lessons = chap.danhSachBaiHoc || [];
+        window.__currentChapterLessonCounts[chap.id] = lessons.length;
         html += `
           <div class="bg-surface-card rounded-2xl border border-surface-container/50 shadow-xs overflow-hidden">
             <!-- Chapter Header -->
-            <div class="p-4 bg-surface-container-low/60 flex items-center justify-between border-b border-surface-container/40">
-              <div class="flex items-center gap-2.5">
-                <span class="w-6 h-6 rounded-lg bg-tertiary-container/15 text-tertiary flex items-center justify-center text-xs font-bold">${cIdx + 1}</span>
-                <h4 class="text-xs font-bold text-on-surface">${escapeHtml(chap.tieuDeChuong)}</h4>
-                <span class="text-[10px] px-2 py-0.5 rounded-full bg-surface-container font-semibold text-on-surface-variant">${lessons.length} bài</span>
+            <div class="p-4 bg-surface-container-low/60 flex items-center justify-between gap-2 border-b border-surface-container/40">
+              <div id="chap-title-view-${chap.id}" class="flex items-center gap-2.5 min-w-0 flex-1">
+                <span class="w-6 h-6 rounded-lg bg-tertiary-container/15 text-tertiary flex items-center justify-center text-xs font-bold shrink-0">${cIdx + 1}</span>
+                <h4 class="text-xs font-bold text-on-surface truncate">${escapeHtml(chap.tieuDeChuong)}</h4>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-surface-container font-semibold text-on-surface-variant shrink-0">${lessons.length} bài</span>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div id="chap-title-edit-${chap.id}" class="hidden items-center gap-2 flex-1">
+                <span class="w-6 h-6 rounded-lg bg-tertiary-container/15 text-tertiary flex items-center justify-center text-xs font-bold shrink-0">${cIdx + 1}</span>
+                <input type="text" id="chap-title-input-${chap.id}" value="${escapeHtml(chap.tieuDeChuong)}" data-original="${escapeHtml(chap.tieuDeChuong)}"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditChapter(${chap.id});}else if(event.key==='Escape'){cancelEditChapter(${chap.id});}"
+                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-surface-card border border-tertiary-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-tertiary-container" />
+                <button type="button" id="chap-save-btn-${chap.id}" onclick="saveEditChapter(${chap.id})" class="px-3 py-1.5 rounded-lg bg-tertiary-container hover:bg-tertiary text-white text-[11px] font-bold cursor-pointer shrink-0">Lưu</button>
+                <button type="button" onclick="cancelEditChapter(${chap.id})" class="px-2.5 py-1.5 rounded-lg border border-surface-container bg-surface-card text-on-surface-variant hover:text-on-surface text-[11px] font-semibold cursor-pointer shrink-0">Hủy</button>
+              </div>
+              <div id="chap-actions-${chap.id}" class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="openAddLessonModal(${chap.id})" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-tertiary-container hover:bg-tertiary text-white text-[11px] font-bold shadow-xs cursor-pointer">
                   <span class="material-symbols-outlined text-[15px]">add</span>
                   <span>Thêm bài học</span>
+                </button>
+                <button type="button" onclick="startEditChapter(${chap.id})" class="p-1.5 rounded-lg hover:bg-tertiary-container/15 text-on-surface-variant hover:text-tertiary transition-all cursor-pointer" title="Sửa tên chương">
+                  <span class="material-symbols-outlined text-[17px]">edit</span>
                 </button>
                 <button type="button" onclick="deleteChapter(${chap.id})" class="p-1.5 rounded-lg hover:bg-primary/10 text-on-surface-variant hover:text-primary transition-all cursor-pointer" title="Xóa chương này">
                   <span class="material-symbols-outlined text-[17px]">delete</span>
@@ -1032,6 +1054,7 @@
             </div>`;
         } else {
           lessons.forEach((les, lIdx) => {
+            currentLessonsById[les.id] = { ...les, chapterId: chap.id };
             const vidId = extractYouTubeId(les.linkVideo);
             const thumbUrl = vidId ? `https://img.youtube.com/vi/${vidId}/hqdefault.jpg` : '';
             html += `
@@ -1060,7 +1083,10 @@
                   </div>
                 </div>
 
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openEditLessonModal(${les.id})" class="p-1.5 rounded-lg hover:bg-tertiary-container/15 text-on-surface-variant hover:text-tertiary transition-all cursor-pointer" title="Sửa bài học">
+                    <span class="material-symbols-outlined text-[16px]">edit</span>
+                  </button>
                   <button type="button" onclick="deleteLesson(${les.id})" class="p-1.5 rounded-lg hover:bg-primary/10 text-on-surface-variant hover:text-primary transition-all cursor-pointer" title="Xóa bài học">
                     <span class="material-symbols-outlined text-[16px]">close</span>
                   </button>
@@ -1111,6 +1137,70 @@
       }
     }
 
+    function startEditChapter(chapId) {
+      const viewBox = document.getElementById(`chap-title-view-${chapId}`);
+      const editBox = document.getElementById(`chap-title-edit-${chapId}`);
+      const actionsBox = document.getElementById(`chap-actions-${chapId}`);
+      const input = document.getElementById(`chap-title-input-${chapId}`);
+      if (viewBox) viewBox.classList.add('hidden');
+      if (actionsBox) actionsBox.classList.add('hidden');
+      if (editBox) {
+        editBox.classList.remove('hidden');
+        editBox.classList.add('flex');
+      }
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function cancelEditChapter(chapId) {
+      const viewBox = document.getElementById(`chap-title-view-${chapId}`);
+      const editBox = document.getElementById(`chap-title-edit-${chapId}`);
+      const actionsBox = document.getElementById(`chap-actions-${chapId}`);
+      const input = document.getElementById(`chap-title-input-${chapId}`);
+      if (input && input.dataset.original !== undefined) {
+        input.value = input.dataset.original;
+      }
+      if (editBox) {
+        editBox.classList.add('hidden');
+        editBox.classList.remove('flex');
+      }
+      if (viewBox) viewBox.classList.remove('hidden');
+      if (actionsBox) actionsBox.classList.remove('hidden');
+    }
+
+    async function saveEditChapter(chapId) {
+      const input = document.getElementById(`chap-title-input-${chapId}`);
+      const saveBtn = document.getElementById(`chap-save-btn-${chapId}`);
+      const title = input ? input.value.trim() : '';
+      if (!title) {
+        showToast('Tên chương học không được để trống', 'error');
+        if (input) input.focus();
+        return;
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/giang-vien/khoa-hoc/chuong-hoc/${chapId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tieuDeChuong: title })
+        });
+        const data = await res.json();
+        if (res.ok && (data.status === 'success' || data.success)) {
+          showToast('Đã cập nhật tên chương học!');
+          await loadCurriculumData(currentViewingCourseId);
+        } else {
+          showToast(data.message || data.thongBao || 'Lỗi cập nhật chương học', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi: ' + err.message, 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
     async function deleteChapter(chapId) {
       if (!confirm('Bạn có chắc muốn xóa chương học này cùng tất cả các bài học bên trong?')) return;
 
@@ -1130,17 +1220,43 @@
       }
     }
 
-    /* Add Lesson Engine */
+    /* Add / Edit Lesson Engine */
     function openAddLessonModal(chapterId) {
-      document.getElementById('lessonChapterId').value = chapterId;
       document.getElementById('form-add-lesson').reset();
-      document.getElementById('videoPreviewBox').classList.add('hidden');
+      document.getElementById('lessonChapterId').value = chapterId;
+      document.getElementById('lessonEditId').value = '';
+      const nextOrder = ((window.__currentChapterLessonCounts || {})[chapterId] || 0) + 1;
+      document.getElementById('lessonOrder').value = nextOrder;
+      document.getElementById('lessonModalTitle').textContent = 'Thêm Bài Học Video Mới';
+      document.getElementById('btn-submit-lesson').innerHTML = '<span class="material-symbols-outlined text-[18px]">add_circle</span><span>Thêm Bài Học</span>';
+      previewYouTubeVideo('');
       document.getElementById('modal-add-lesson').classList.remove('hidden');
     }
 
-    async function handleCreateLesson(e) {
+    function openEditLessonModal(lessonId) {
+      const les = (window.__currentLessonsById || {})[lessonId];
+      if (!les) {
+        showToast('Không tìm thấy thông tin bài học', 'error');
+        return;
+      }
+      document.getElementById('lessonChapterId').value = les.chapterId || '';
+      document.getElementById('lessonEditId').value = les.id;
+      document.getElementById('lessonTitle').value = les.tieuDeBaiHoc || '';
+      document.getElementById('lessonVideoUrl').value = les.linkVideo || '';
+      document.getElementById('lessonDurationMinutes').value = Math.max(1, Math.round((les.thoiLuongGiay || 600) / 60));
+      document.getElementById('lessonOrder').value = les.thuTuSapXep || 1;
+      document.getElementById('lessonIsTrial').checked = Boolean(les.choPhepHocThu);
+      document.getElementById('lessonModalTitle').textContent = 'Chỉnh Sửa Bài Học Video';
+      document.getElementById('btn-submit-lesson').innerHTML = '<span class="material-symbols-outlined text-[18px]">save</span><span>Lưu Thay Đổi</span>';
+      previewYouTubeVideo(les.linkVideo || '');
+      document.getElementById('modal-add-lesson').classList.remove('hidden');
+    }
+
+    async function handleSaveLesson(e) {
       e.preventDefault();
       const chapId = document.getElementById('lessonChapterId').value;
+      const editId = document.getElementById('lessonEditId').value;
+      const isEdit = Boolean(editId);
       const btn = document.getElementById('btn-submit-lesson');
       btn.disabled = true;
       btn.innerHTML = '<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Đang lưu...';
@@ -1154,25 +1270,32 @@
         choPhepHocThu: document.getElementById('lessonIsTrial').checked
       };
 
+      const url = isEdit
+        ? `/api/giang-vien/khoa-hoc/bai-hoc/${editId}`
+        : `/api/giang-vien/khoa-hoc/chuong-hoc/${chapId}/bai-hoc`;
+      const method = isEdit ? 'PUT' : 'POST';
+
       try {
-        const res = await fetch(`/api/giang-vien/khoa-hoc/chuong-hoc/${chapId}/bai-hoc`, {
-          method: 'POST',
+        const res = await fetch(url, {
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (data.status === 'success') {
-          showToast('Đã thêm bài học thành công!');
+        if (res.ok && (data.status === 'success' || data.success)) {
+          showToast(isEdit ? 'Đã cập nhật bài học thành công!' : 'Đã thêm bài học thành công!');
           closeModal('modal-add-lesson');
           await loadCurriculumData(currentViewingCourseId);
         } else {
-          showToast(data.message || 'Lỗi thêm bài học', 'error');
+          showToast(data.message || data.thongBao || (isEdit ? 'Lỗi cập nhật bài học' : 'Lỗi thêm bài học'), 'error');
         }
       } catch (err) {
         showToast('Lỗi: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">add_circle</span><span>Thêm Bài Học</span>';
+        btn.innerHTML = isEdit
+          ? '<span class="material-symbols-outlined text-[18px]">save</span><span>Lưu Thay Đổi</span>'
+          : '<span class="material-symbols-outlined text-[18px]">add_circle</span><span>Thêm Bài Học</span>';
       }
     }
 

@@ -79,6 +79,12 @@
                class="flex-1 py-2 px-3 rounded-xl bg-primary text-white text-xs font-bold text-center hover:bg-primary-container transition-all">
               Xem Chi Tiết
             </a>
+            <button type="button"
+                    th:attr="data-loai=${yt['isCourse'] ? 'KHOA_HOC' : 'GIANG_VIEN'}, data-id=${yt['mucTieuId']}"
+                    onclick="removeWishlistItem(this)"
+                    class="py-2 px-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer">
+              Bỏ lưu
+            </button>
           </div>
         </div>
       </div>
@@ -86,5 +92,21 @@
     </main>
   </div>
 
+  <script>
+    async function removeWishlistItem(btn) {
+      const loai = btn.getAttribute('data-loai');
+      const mucTieuId = parseInt(btn.getAttribute('data-id'), 10);
+      try {
+        const res = await fetch('/student/wishlist/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loai, mucTieuId })
+        });
+        if (res.ok) {
+          window.location.reload();
+        }
+      } catch (e) {}
+    }
+  </script>
 </body>
 </html>

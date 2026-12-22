@@ -275,6 +275,13 @@
                 <span>Thêm Vào Giỏ Hàng</span>
               </button>
 
+              <button type="button" id="btnWishlistCourse" th:data-id="${course.id}"
+                onclick="toggleCourseWishlist(this)"
+                class="w-full py-2.5 px-4 rounded-2xl bg-rose-50 text-rose-600 font-bold text-xs text-center flex items-center justify-center gap-2 hover:bg-rose-100 transition-all border border-rose-200 cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" id="btnWishlistCourseIcon">favorite_border</span>
+                <span id="btnWishlistCourseText">Lưu Vào Yêu Thích</span>
+              </button>
+
               <a th:href="@{/gia-su}"
                 class="w-full py-2.5 px-4 rounded-2xl bg-surface-container text-on-surface font-semibold text-xs text-center flex items-center justify-center gap-2 hover:bg-surface-container-high transition-all">
                 <span class="material-symbols-outlined text-[18px]">support_agent</span>
@@ -389,6 +396,56 @@
         btn.innerHTML = origText;
         btn.classList.remove('bg-status-success/10', 'text-status-success');
       }, 2000);
+    }
+
+    function renderCourseWishlistState(saved) {
+      const btn = document.getElementById('btnWishlistCourse');
+      const icon = document.getElementById('btnWishlistCourseIcon');
+      const txt = document.getElementById('btnWishlistCourseText');
+      if (!btn || !icon || !txt) return;
+      icon.textContent = saved ? 'favorite' : 'favorite_border';
+      txt.textContent = saved ? 'Đã Lưu Yêu Thích' : 'Lưu Vào Yêu Thích';
+      btn.classList.toggle('bg-rose-600', saved);
+      btn.classList.toggle('text-white', saved);
+      btn.classList.toggle('bg-rose-50', !saved);
+      btn.classList.toggle('text-rose-600', !saved);
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const btn = document.getElementById('btnWishlistCourse');
+      if (!btn) return;
+      const id = btn.getAttribute('data-id');
+      try {
+        const res = await fetch('/student/wishlist/check?loai=KHOA_HOC&mucTieuId=' + encodeURIComponent(id));
+        if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+          const data = await res.json();
+          renderCourseWishlistState(!!data.yeuThich);
+        }
+      } catch (e) {}
+    });
+
+    async function toggleCourseWishlist(btn) {
+      const id = parseInt(btn.getAttribute('data-id'), 10);
+      try {
+        const res = await fetch('/student/wishlist/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loai: 'KHOA_HOC', mucTieuId: id })
+        });
+        if (res.status === 401 || res.redirected) {
+          alert('Vui lòng đăng nhập để lưu khóa học yêu thích!');
+          window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
+          return;
+        }
+        const data = await res.json();
+        if (res.ok && data.thanhCong) {
+          renderCourseWishlistState(!!data.yeuThich);
+        } else {
+          alert(data.thongBao || 'Không thể cập nhật danh sách yêu thích.');
+        }
+      } catch (e) {
+        alert('Lỗi kết nối máy chủ.');
+      }
     }
   </script>
 

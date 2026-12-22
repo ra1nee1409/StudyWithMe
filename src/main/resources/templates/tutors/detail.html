@@ -390,17 +390,27 @@
 
                     <!-- Booking & Chat Actions -->
                     <div class="space-y-2.5 mb-5">
-                        <a href="#lich-day-1k1" class="w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs md:text-sm rounded-xl shadow-lg shadow-brand-500/25 transition duration-200 flex items-center justify-center gap-2">
+                        <button type="button"
+                                th:attr="data-tutor-id=${tutor.id}, data-tutor-name=${tutor.nguoiDung.hoTen}, data-min-fee=${minHourlyFee != null ? minHourlyFee : 30000}"
+                                onclick="openQuickDatLichModal(this)"
+                                class="w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs md:text-sm rounded-xl shadow-lg shadow-brand-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
                             <span class="material-symbols-outlined text-base">calendar_month</span>
-                            <span>Xem Lịch Rảnh & Đặt Buổi Học</span>
-                        </a>
+                            <span>Đặt Lịch Học Kèm 1-1 Ngay</span>
+                        </button>
 
                         <button type="button" 
                                 th:attr="data-partner-id=${tutor.nguoiDung.id}, data-partner-name=${tutor.nguoiDung.hoTen}"
                                 onclick="openChatModal(this.getAttribute('data-partner-id'), this.getAttribute('data-partner-name'))"
-                                class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm rounded-xl shadow-md transition duration-200 flex items-center justify-center gap-2">
+                                class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm rounded-xl shadow-md transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
                             <span class="material-symbols-outlined text-base">chat</span>
                             <span>Nhắn Tin Tư Vấn Trực Tiếp 1-1</span>
+                        </button>
+
+                        <button type="button" id="btnWishlistTutor" th:data-id="${tutor.id}"
+                                onclick="toggleTutorWishlist(this)"
+                                class="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                            <span class="material-symbols-outlined text-base" id="btnWishlistTutorIcon">favorite_border</span>
+                            <span id="btnWishlistTutorText">Lưu Gia Sư Yêu Thích</span>
                         </button>
                     </div>
 
@@ -513,6 +523,19 @@
                     <input type="date" id="modalNgayHoc" required 
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-500">
                     <span class="text-[11px] text-slate-400 mt-1 block">Khuyến nghị chọn ngày tương ứng với thứ trong khung giờ đã định.</span>
+                </div>
+
+                <div id="modalCustomTimeGroup" class="hidden grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ bắt đầu *</label>
+                        <input type="time" id="modalCustomStart" value="19:00"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ kết thúc *</label>
+                        <input type="time" id="modalCustomEnd" value="20:00"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-500">
+                    </div>
                 </div>
 
                 <div>
@@ -680,6 +703,7 @@
             document.getElementById('modalStartTime').value = startTime;
             document.getElementById('modalEndTime').value = endTime;
             document.getElementById('modalSlotFee').value = fee;
+            document.getElementById('modalCustomTimeGroup').classList.add('hidden');
 
             document.getElementById('modalSlotSubtitle').textContent = 'Gia sư ' + tutorName + ' (' + dayText + ')';
             document.getElementById('modalSlotTimeText').textContent = dayText + ' | ' + timeText;
@@ -687,9 +711,93 @@
 
             // Min date: tomorrow
             const tomorrow = new Date(Date.now() + 86400000);
-            document.getElementById('modalNgayHoc').min = tomorrow.toISOString().split('T')[0];
+            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+            document.getElementById('modalNgayHoc').min = tomorrowStr;
+            if (!document.getElementById('modalNgayHoc').value) {
+                document.getElementById('modalNgayHoc').value = tomorrowStr;
+            }
 
             document.getElementById('datLich1k1Modal').classList.remove('hidden');
+        }
+
+        function openQuickDatLichModal(btn) {
+            const firstSlotBtn = document.querySelector('#lich-day-1k1 button[data-slot-id]');
+            if (firstSlotBtn) {
+                openDatLichModal(firstSlotBtn);
+                return;
+            }
+            const tutorId = btn.getAttribute('data-tutor-id');
+            const tutorName = btn.getAttribute('data-tutor-name') || 'Gia sư';
+            const minFee = parseFloat(btn.getAttribute('data-min-fee') || '30000') || 30000;
+
+            document.getElementById('modalSlotId').value = '';
+            document.getElementById('modalTutorId').value = tutorId;
+            document.getElementById('modalStartTime').value = '19:00';
+            document.getElementById('modalEndTime').value = '20:00';
+            document.getElementById('modalSlotFee').value = String(minFee);
+            document.getElementById('modalCustomTimeGroup').classList.remove('hidden');
+            document.getElementById('modalCustomStart').value = '19:00';
+            document.getElementById('modalCustomEnd').value = '20:00';
+
+            document.getElementById('modalSlotSubtitle').textContent = 'Đặt lịch trực tiếp với ' + tutorName;
+            document.getElementById('modalSlotTimeText').textContent = 'Tự chọn khung giờ (19:00 - 20:00)';
+            document.getElementById('modalSlotFeeText').textContent = Number(minFee).toLocaleString('vi-VN') + ' đ / ca';
+
+            const tomorrow = new Date(Date.now() + 86400000);
+            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+            document.getElementById('modalNgayHoc').min = tomorrowStr;
+            document.getElementById('modalNgayHoc').value = tomorrowStr;
+            document.getElementById('datLich1k1Modal').classList.remove('hidden');
+        }
+
+        function renderTutorWishlistState(saved) {
+            const btn = document.getElementById('btnWishlistTutor');
+            const icon = document.getElementById('btnWishlistTutorIcon');
+            const txt = document.getElementById('btnWishlistTutorText');
+            if (!btn || !icon || !txt) return;
+            icon.textContent = saved ? 'favorite' : 'favorite_border';
+            txt.textContent = saved ? 'Đã Lưu Gia Sư Yêu Thích' : 'Lưu Gia Sư Yêu Thích';
+            btn.classList.toggle('bg-rose-600', saved);
+            btn.classList.toggle('text-white', saved);
+            btn.classList.toggle('bg-rose-50', !saved);
+            btn.classList.toggle('text-rose-600', !saved);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const btn = document.getElementById('btnWishlistTutor');
+            if (!btn) return;
+            const id = btn.getAttribute('data-id');
+            try {
+                const res = await fetch('/student/wishlist/check?loai=GIANG_VIEN&mucTieuId=' + encodeURIComponent(id));
+                if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+                    const data = await res.json();
+                    renderTutorWishlistState(!!data.yeuThich);
+                }
+            } catch (e) {}
+        });
+
+        async function toggleTutorWishlist(btn) {
+            const id = parseInt(btn.getAttribute('data-id'), 10);
+            try {
+                const res = await fetch('/student/wishlist/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ loai: 'GIANG_VIEN', mucTieuId: id })
+                });
+                if (res.status === 401 || res.redirected) {
+                    alert('Vui lòng đăng nhập để lưu gia sư yêu thích!');
+                    window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
+                    return;
+                }
+                const data = await res.json();
+                if (res.ok && data.thanhCong) {
+                    renderTutorWishlistState(!!data.yeuThich);
+                } else {
+                    alert(data.thongBao || 'Không thể cập nhật danh sách yêu thích.');
+                }
+            } catch (e) {
+                alert('Lỗi kết nối máy chủ.');
+            }
         }
 
         function closeDatLichModal() {
@@ -704,11 +812,13 @@
             btn.innerHTML = '<span class="material-symbols-outlined text-base animate-spin">refresh</span> Đang xử lý...';
 
             const ngayHoc = document.getElementById('modalNgayHoc').value;
-            const startTime = document.getElementById('modalStartTime').value;
-            const endTime = document.getElementById('modalEndTime').value;
+            const customVisible = !document.getElementById('modalCustomTimeGroup').classList.contains('hidden');
+            const startTime = customVisible ? document.getElementById('modalCustomStart').value : document.getElementById('modalStartTime').value;
+            const endTime = customVisible ? document.getElementById('modalCustomEnd').value : document.getElementById('modalEndTime').value;
             const fee = parseFloat(document.getElementById('modalSlotFee').value);
-            const slotId = parseInt(document.getElementById('modalSlotId').value);
-            const tutorId = parseInt(document.getElementById('modalTutorId').value);
+            const rawSlotId = document.getElementById('modalSlotId').value;
+            const slotId = rawSlotId ? parseInt(rawSlotId, 10) : null;
+            const tutorId = parseInt(document.getElementById('modalTutorId').value, 10);
             const ghiChu = document.getElementById('modalGhiChuHocVien').value;
 
             const formatTime = (t) => t.length === 5 ? t + ':00' : t;

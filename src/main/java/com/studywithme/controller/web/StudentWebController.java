@@ -323,6 +323,65 @@ public class StudentWebController {
         return "student/wishlist";
     }
 
+    @GetMapping("/wishlist/check")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> checkWishlist(
+            @RequestParam String loai,
+            @RequestParam Long mucTieuId,
+            Principal principal) {
+        if (principal == null) {
+            return org.springframework.http.ResponseEntity.ok(java.util.Map.of("yeuThich", false));
+        }
+        Optional<NguoiDung> userOpt = nguoiDungRepository.findByEmailIgnoreCase(principal.getName());
+        if (userOpt.isEmpty()) {
+            return org.springframework.http.ResponseEntity.ok(java.util.Map.of("yeuThich", false));
+        }
+        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum =
+                com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loai.trim().toUpperCase());
+        boolean exists = danhSachYeuThichRepository.existsByNguoiDungIdAndLoaiYeuThichAndMucTieuId(
+                userOpt.get().getId(), loaiEnum, mucTieuId);
+        return org.springframework.http.ResponseEntity.ok(java.util.Map.of("yeuThich", exists));
+    }
+
+    @PostMapping("/wishlist/toggle")
+    @org.springframework.web.bind.annotation.ResponseBody
+    @org.springframework.transaction.annotation.Transactional
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> toggleWishlist(
+            @org.springframework.web.bind.annotation.RequestBody java.util.Map<String, Object> body,
+            Principal principal) {
+        if (principal == null) {
+            return org.springframework.http.ResponseEntity.status(401)
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Vui lòng đăng nhập để lưu yêu thích."));
+        }
+        NguoiDung user = nguoiDungRepository.findByEmailIgnoreCase(principal.getName()).orElse(null);
+        if (user == null) {
+            return org.springframework.http.ResponseEntity.status(401)
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Không tìm thấy tài khoản."));
+        }
+        String loaiStr = body != null && body.get("loai") != null ? body.get("loai").toString().trim().toUpperCase() : "";
+        Long mucTieuId = body != null && body.get("mucTieuId") != null ? Long.valueOf(body.get("mucTieuId").toString()) : null;
+        if (loaiStr.isEmpty() || mucTieuId == null) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Thiếu thông tin mục yêu thích."));
+        }
+        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum =
+                com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loaiStr);
+        boolean exists = danhSachYeuThichRepository.existsByNguoiDungIdAndLoaiYeuThichAndMucTieuId(
+                user.getId(), loaiEnum, mucTieuId);
+        if (exists) {
+            danhSachYeuThichRepository.deleteByNguoiDungIdAndLoaiYeuThichAndMucTieuId(user.getId(), loaiEnum, mucTieuId);
+            return org.springframework.http.ResponseEntity.ok(java.util.Map.of(
+                    "thanhCong", true, "yeuThich", false, "thongBao", "Đã bỏ khỏi danh sách yêu thích."));
+        }
+        danhSachYeuThichRepository.save(DanhSachYeuThich.builder()
+                .nguoiDung(user)
+                .loaiYeuThich(loaiEnum)
+                .mucTieuId(mucTieuId)
+                .build());
+        return org.springframework.http.ResponseEntity.ok(java.util.Map.of(
+                "thanhCong", true, "yeuThich", true, "thongBao", "Đã thêm vào danh sách yêu thích!"));
+    }
+
     @GetMapping({"/ho-so", "/profile"})
     public String profile(Model model, Principal principal) {
         return "student/profile";

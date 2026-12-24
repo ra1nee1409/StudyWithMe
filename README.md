@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Hệ thống kết nối Gia sư 1-Kèm-1, Lớp học trực tuyến và Khóa học Video theo kiến trúc Dual Database (SQL Server + MongoDB Atlas)</strong>
+  <strong>Hệ thống kết nối Gia sư 1-Kèm-1, Lớp học trực tuyến và Khóa học Video theo kiến trúc Dual Database (SQL Server + MongoDB)</strong>
 </p>
 
 <p align="center">
@@ -16,99 +16,97 @@
   <img src="https://img.shields.io/badge/Thymeleaf-3.0-red.svg" alt="Thymeleaf" />
   <img src="https://img.shields.io/badge/TailwindCSS-v3-38B2AC.svg" alt="Tailwind CSS" />
   <img src="https://img.shields.io/badge/Payment-PayOS%20VietQR-informational.svg" alt="PayOS VietQR" />
-  <img src="https://img.shields.io/badge/Tests-114%2F114%20Passed%20(100%25)-success.svg" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-140%2F140%20Passed%20(100%25)-success.svg" alt="Tests" />
 </p>
 
 ---
 
 ## 📖 1. Giới Thiệu Dự Án
 
-**StudyWithMe** là nền tảng công nghệ giáo dục (EdTech) toàn diện được phát triển nhằm giải quyết bài toán kết nối giữa **Học viên/Phụ huynh** và đội ngũ **Gia sư/Giảng viên chất lượng cao**. Hệ thống hỗ trợ đa dạng hình thức học tập: từ học kèm 1-1 theo lịch rảnh linh hoạt, lớp học trực tuyến qua Google Meet/Zoom, cho đến các khóa học video bài giảng tự học 24/7.
+**StudyWithMe** là nền tảng công nghệ giáo dục (EdTech) phục vụ kết nối giữa **Học viên** và **Gia sư / Giảng viên**, hỗ trợ học kèm 1-1 theo khung giờ rảnh, lớp học trực tuyến qua Google Meet/Zoom và khóa học video tự học 24/7.
 
-Điểm nổi bật của hệ thống là việc ứng dụng kiến trúc **Dual Database (Cơ sở dữ liệu kép)**:
-1. **Microsoft SQL Server (RDBMS):** Đảm bảo tính toàn vẹn giao dịch tài chính (ACID), quản lý người dùng (RBAC), hồ sơ chứng chỉ KYC, khóa học, đơn hàng, ví tiền và hợp đồng ký quỹ Escrow.
-2. **MongoDB Atlas Cloud (NoSQL):** Tối ưu hóa hiệu năng lưu trữ và truy vấn phi cấu trúc cho phân hệ Chat & Tin nhắn thời gian thực giữa học viên và gia sư.
+Dự án bao gồm Backend REST API + Web SSR trong repository này và ứng dụng di động cho Học viên tại:
+👉 **[StudyWithMe-Android](https://github.com/ra1nee1409/StudyWithMe-Android)**
+
+Kiến trúc **Dual Database (Cơ sở dữ liệu kép)** được tách rõ theo tính chất dữ liệu:
+1. **Microsoft SQL Server (RDBMS):** Đảm bảo tính toàn vẹn giao dịch tài chính (ACID), quản lý người dùng (RBAC), hồ sơ chứng chỉ KYC, khóa học, lớp học, đơn hàng, ví tiền và ký quỹ Escrow.
+2. **MongoDB (NoSQL - Atlas hoặc Local):** Lưu trữ và truy vấn lịch sử cuộc trò chuyện, tin nhắn thời gian thực giữa học viên và gia sư.
 
 ---
 
 ## 🏗️ 2. Kiến Trúc Công Nghệ (Tech Stack)
 
-### Backend
-- **Ngôn ngữ & Nền tảng:** Java 21 LTS, Spring Boot 4.1.1
-- **Bảo mật:** Spring Security 6, JWT Token & Session Cookie, Phân quyền RBAC (`ADMIN`, `GIANG_VIEN`, `HOC_VIEN`)
-- **Tương tác dữ liệu:**
-  - `spring-boot-starter-data-jpa` (Hibernate ORM 6.x)
-  - `spring-boot-starter-data-mongodb` (Spring Data MongoDB)
-  - HikariCP Connection Pool tối ưu hiệu năng
-- **Tích hợp thanh toán:** SDK & Webhook tự động **VietQR PayOS**
+### Backend & Bảo Mật
+- **Ngôn ngữ & Framework:** Java 21 LTS, Spring Boot 4.1.1
+- **Bảo mật & Xác thực:** Spring Security, JWT (`jjwt 0.12.6`) + Cookie `HttpOnly`, thu hồi token khi đăng xuất/đổi mật khẩu, xác thực STOMP WebSocket theo `userId`/cuộc trò chuyện, phân quyền RBAC (`ROLE_QUAN_TRI`, `ROLE_GIANG_VIEN`, `ROLE_HOC_VIEN`)
+- **Dữ liệu:**
+  - `spring-boot-starter-data-jpa` (Hibernate ORM, `open-in-view=false`, HikariCP, JDBC Batching)
+  - `spring-boot-starter-data-mongodb` (Spring Data MongoDB, auto-index)
+  - `spring-boot-starter-cache` (Cache truy vấn public)
+- **Realtime & Email:** Spring WebSocket STOMP (`/ws-chat`), `spring-boot-starter-mail` (gửi mã OTP đặt lại mật khẩu qua SMTP)
+- **Thanh toán:** SDK & Webhook **VietQR PayOS** (`vn.payos:payos-java:2.0.1`)
 
-### Frontend
-- **Công nghệ render:** Server-Side Rendering (SSR) với **Thymeleaf 3.0**
-- **Giao diện & Trải nghiệm:** Tailwind CSS, Google Material Symbols, Responsive hoàn chỉnh trên Desktop & Mobile thiết bị cầm tay
-- **Client Script:** Vanilla JavaScript (ES6+), Fetch API tương tác RESTful
+### Web Frontend (SSR)
+- **Template Engine:** Thymeleaf 3.0
+- **Giao diện:** Tailwind CSS, Google Material Symbols, Responsive Web (Desktop / Tablet / Mobile)
+- **Client Script:** Vanilla JavaScript (ES6+), Fetch API, SockJS + STOMP.js
 
 ### Cơ Sở Dữ Liệu
-- **RDBMS:** Microsoft SQL Server (SQLEXPRESS / Docker SQL Server)
-- **NoSQL:** MongoDB Atlas Cloud (Cluster M0 AWS)
+- **RDBMS:** Microsoft SQL Server (SQLEXPRESS / SQL Server 2019+)
+- **NoSQL:** MongoDB Atlas Cloud hoặc MongoDB Local
 
 ---
 
-## ✨ 3. Tính Năng Cốt Lõi Hệ Thống
+## ✨ 3. Tính Năng Cốt Lõi
 
-### 👨‍🎓 Phân Hệ Học Viên & Khách Vãng Lai
-- **Khám phá & Bộ lọc:** Tìm kiếm gia sư theo cấp lớp (Lớp 1-12, Đại học), môn chuyên, chứng chỉ (IELTS 7.5+, Tốt nghiệp Sư phạm...).
-- **Xem video dạy thử (Demo Lesson):** Xem video phong cách giảng dạy trực quan trước khi đăng ký.
-- **Weekly Slot Picker (Đặt ca học 1-1):** Xem ma trận lịch rảnh trong tuần của gia sư, lựa chọn khung giờ và gửi yêu cầu đặt lịch kèm 1-1.
-- **Ký quỹ học phí Escrow:** Học phí được sàn đóng băng bảo đảm; gia sư chỉ nhận tiền khi buổi học hoàn thành 100%.
-- **MongoDB Real-time Chat:** Nhắn tin tư vấn trực tiếp 1-1 với gia sư để trao đổi đề cương và tài liệu học.
-- **Mua & Học khóa học Video:** Thanh toán tự động qua VietQR PayOS, theo dõi tiến độ hoàn thành bài giảng.
-- **Ví tiền cá nhân:** Nạp tiền tự động qua QR Code PayOS, kiểm tra lịch sử biến động số dư minh bạch.
+### 👨‍🎓 Học Viên & Khách Vãng Lai
+- **Khám phá & Bộ lọc:** Tìm kiếm gia sư theo môn học, cấp lớp, từ khóa, chứng chỉ và học phí; tìm kiếm khóa học theo danh mục, trình độ, giá bán.
+- **Danh sách yêu thích (Wishlist):** Lưu/bỏ lưu gia sư và khóa học quan tâm qua API & UI đồng bộ.
+- **Xem video dạy thử (Demo / Trial Lesson):** Xem video giới thiệu giảng dạy hoặc bài học thử miễn phí trước khi mua.
+- **Weekly Slot Picker (Đặt ca học 1-1):** Chọn khung giờ rảnh trong tuần của gia sư (tối thiểu 30 phút, khớp lịch rảnh & chống trùng lịch).
+- **Ký quỹ học phí Escrow:** Học phí được giữ tại sàn sau khi thanh toán (Ví hoặc VietQR PayOS); gia sư chỉ được giải ngân sau khi buổi học kết thúc.
+- **Mua & Học khóa học Video:** Thanh toán qua PayOS, ghi danh tự động, theo dõi phần trăm tiến độ từng bài học.
+- **Chat Realtime & Thông báo:** Nhắn tin 1-1 với gia sư qua MongoDB + WebSocket STOMP, nhận thông báo trạng thái ca học/khóa học.
+- **Tài khoản & Bảo mật:** Đăng ký, đăng nhập, quên mật khẩu OTP qua email SMTP, cập nhật hồ sơ, đổi mật khẩu và tự xóa tài khoản.
 
-### 👩‍🏫 Phân Hệ Giảng Viên & Gia Sư (Tutor Portal)
-- **Đăng ký & KYC Hồ sơ:** Nộp thông tin học vị, bằng cấp sư phạm, chứng chỉ quốc tế để Admin thẩm định.
-- **Quản lý Lịch Dạy (Weekly Slot Management):** Thiết lập ma trận các khung giờ rảnh hàng tuần (Online 1-1, Offline), định giá học phí/giờ, tạm khóa/mở lại slot.
-- **Điều phối Ca Học 1-1:** Tiếp nhận yêu cầu đặt ca học, duyệt hoặc từ chối có lý do, cập nhật link phòng học Google Meet, xác nhận hoàn tất ca học để nhận giải ngân vào ví.
-- **Course Studio:** Tạo và xuất bản khóa học video cá nhân, quản lý đề cương chương/bài học, gắn video bài giảng.
-- **Ví tiền gia sư:** Quản lý doanh thu từ khóa học và tiền dạy kèm 1-1, tạo lệnh yêu cầu rút tiền về tài khoản ngân hàng cá nhân.
+### 👩‍🏫 Giảng Viên & Gia Sư (Tutor Portal)
+- **Đăng ký & KYC Hồ sơ:** Nộp thông tin chuyên môn, tải lên tệp chứng chỉ/CV (kiểm tra định dạng & magic bytes, bảo vệ quyền truy cập `/uploads/cv/**`).
+- **Quản lý Lịch Dạy:** Thiết lập ma trận khung giờ rảnh hàng tuần, định giá theo giờ, khóa/mở slot.
+- **Điều phối Ca Học 1-1:** Chấp nhận hoặc từ chối yêu cầu đặt lịch, cập nhật link phòng học (Google Meet/Zoom), hoàn tất ca học sau giờ kết thúc để giải ngân vào ví.
+- **Course Studio:** Tạo, chỉnh sửa khóa học, quản lý chương/bài học, gửi kiểm duyệt xuất bản.
+- **Ví tiền gia sư:** Theo dõi doanh thu khóa học, lớp học, dạy kèm 1-1 và biến động số dư.
 
-### 🛡️ Phân Hệ Quản Trị Viên (Admin Dashboard)
-- **Thống kê & Báo cáo:** Tổng quan doanh thu hệ thống, phí sàn thu được, biểu đồ tăng trưởng học viên và khóa học.
-- **Kiểm duyệt hồ sơ KYC Gia sư:** Xem ảnh bằng cấp, đối soát thông tin và phê duyệt/từ chối cấp quyền giảng dạy.
-- **Kiểm duyệt Khóa học:** Xem xét nội dung, video demo và phê duyệt khóa học trước khi mở bán công khai.
-- **Duyệt lệnh rút tiền (Payout Approval):** Kiểm tra số dư ví gia sư, đối soát giao dịch và phê duyệt giải ngân tiền về ngân hàng.
+### 🛡️ Quản Trị Viên (Admin Dashboard)
+- **Thống kê & Báo cáo:** Tổng quan doanh thu hệ thống, phí sàn, người dùng, khóa học và ca học.
+- **Kiểm duyệt KYC & Khóa học:** Phê duyệt hoặc từ chối kèm lý do đối với hồ sơ gia sư và khóa học mới.
+- **Quản lý Người dùng & Banner:** Khóa/mở khóa/xóa tài khoản (dọn sạch dữ liệu liên kết SQL + MongoDB), quản lý danh mục và banner trang chủ.
+- **Đối soát & Duyệt rút tiền:** Kiểm tra dòng tiền, phê duyệt hoặc từ chối lệnh rút tiền (tự động hoàn số dư ví nếu từ chối).
 
 ---
 
 ## 📁 4. Cấu Trúc Thư Mục Dự Án
 
-```
-studywithme/
+```text
+StudyWithMe/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/studywithme/
-│   │   │   ├── chat/                        # MongoDB Document Entities (CuocTroChuyenMongo, TinNhanMongo)
-│   │   │   ├── config/                      # Cấu hình Spring Security, JPA/Mongo Repository, PayOS
-│   │   │   ├── controller/
-│   │   │   │   ├── api/                     # REST API Controllers (Chat, Đặt lịch 1-1, Lịch dạy, PayOS...)
-│   │   │   │   └── web/                     # Web MVC Controllers (Home, GiaSu, KhoaHoc, Admin, Tutor...)
-│   │   │   ├── dto/                         # Data Transfer Objects (Chat, Tutor, Booking, Course...)
-│   │   │   ├── entity/                      # SQL Server JPA Entities (NguoiDung, GiangVien, DatLich1k1...)
-│   │   │   │   └── enums/                   # Các enum nghiệp vụ (ThuTrongTuan, TrangThaiCaHoc...)
-│   │   │   ├── repository/
-│   │   │   │   ├── jpa/                     # 22 JPA Repositories (SQL Server)
-│   │   │   │   └── mongo/                   # 2 Mongo Repositories (MongoDB Atlas)
-│   │   │   └── service/                     # Service Interfaces & Implementations
+│   │   │   ├── chat/                 # MongoDB Documents (CuocTroChuyenMongo, TinNhanMongo)
+│   │   │   ├── config/               # SecurityConfig, WebSocketConfig, PayOSConfig, DataSeeder, MvcConfig
+│   │   │   ├── controller/           # 28 Controllers (api/, api/admin/, api/tutor/, auth/, web/)
+│   │   │   ├── dto/                  # Request & Response DTOs
+│   │   │   ├── entity/               # 23 JPA Entities & enums/
+│   │   │   ├── exception/            # GlobalExceptionHandler & custom exceptions
+│   │   │   ├── repository/           # 23 JPA Repositories & 2 MongoDB Repositories (mongo/)
+│   │   │   ├── security/             # JwtTokenProvider, JwtAuthenticationFilter, UserPrincipal
+│   │   │   └── service/              # Service Interfaces & Implementations (impl/)
 │   │   └── resources/
-│   │       ├── static/                      # CSS, JS, Images, Logo
-│   │       ├── templates/                   # Thymeleaf HTML Templates
-│   │       │   ├── admin/                   # Giao diện Quản trị viên
-│   │       │   ├── components/              # Các component dùng chung (header, footer, sections)
-│   │       │   ├── tutor/                   # Giao diện Cổng giảng viên (Lịch dạy, Ca học, Studio...)
-│   │       │   ├── tutors/                  # Danh sách & Chi tiết hồ sơ gia sư
-│   │       │   └── ...
-│   │       └── application.properties       # Cấu hình Datasource, MongoDB, PayOS, Port
-│   └── test/java/com/studywithme/           # 20 Test Suites kiểm thử tự động toàn diện
-├── build.gradle                             # Cấu hình thư viện phụ thuộc Gradle
+│   │       ├── static/               # CSS, JS, Images
+│   │       ├── templates/            # Thymeleaf HTML (admin/, tutor/, student/, tutors/, courses/, chat/, ...)
+│   │       └── application.properties
+│   └── test/java/com/studywithme/    # 24 Test Suites (140 test cases)
+├── .env.example                      # Mẫu biến môi trường cục bộ
+├── build.gradle                      # Cấu hình Gradle & Dependencies
 └── README.md
 ```
 
@@ -118,77 +116,89 @@ studywithme/
 
 ### 5.1. Yêu Cầu Môi Trường
 - **Java Development Kit (JDK):** Phiên bản 21 trở lên.
-- **Cơ sở dữ liệu SQL Server:** SQL Server 2019/2022 hoặc SQL Server Express đang chạy tại cổng mặc định `1433`.
-- **Cơ sở dữ liệu MongoDB:** MongoDB cục bộ (localhost:27017) hoặc cụm **MongoDB Atlas Cloud**.
+- **Microsoft SQL Server:** SQL Server 2019/2022 hoặc SQL Server Express (cổng mặc định `1433`).
+- **MongoDB:** MongoDB local (`localhost:27017`) hoặc **MongoDB Atlas**.
 
 ### 5.2. Cấu Hình Biến Môi Trường (`.env`)
-Dự án sử dụng file `.env` tại thư mục gốc (được Spring Boot tự nạp qua `spring.config.import=optional:file:.env[.properties]`) và đã có sẵn file mẫu [`.env.example`](.env.example).
+Ứng dụng tự nạp file `.env` ở thư mục gốc (`spring.config.import=optional:file:.env[.properties]`). Tạo file `.env` từ file mẫu [`.env.example`](.env.example):
 
-Sao chép file mẫu thành `.env` và điền thông tin cục bộ của bạn:
 ```powershell
 Copy-Item .env.example .env
 ```
-- **1. Microsoft SQL Server (`DB_URL`):** Mặc định dùng Windows Authentication với `mssql-jdbc_auth.dll` (hoặc đổi sang `DB_USERNAME`/`DB_PASSWORD` nếu dùng tài khoản `sa`).
-- **2. MongoDB (`MONGODB_URI`):** Dùng MongoDB cục bộ (`mongodb://localhost:27017/studywithme_chat`) hoặc chuỗi kết nối MongoDB Atlas.
-- **3. JWT & PayOS (`JWT_SECRET`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`):** Điền khóa thật trong `.env`.
-*(Lưu ý: File `.env` đã được chặn trong `.gitignore`, khi đẩy lên Git chỉ đẩy `.env.example` và `application.properties` không chứa bí mật).*
 
-### 5.3. Khởi Chạy Hệ Thống
-Mở Terminal tại thư mục gốc của dự án:
+Các nhóm biến chính trong `.env`:
+- **SQL Server (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO`):** Mặc định dùng Windows Authentication với `mssql-jdbc_auth-13.4.0.x64.dll` (hoặc cấu hình `DB_USERNAME`/`DB_PASSWORD` nếu dùng SQL Login). Ở lần chạy đầu tạo bảng đặt `JPA_DDL_AUTO=update`.
+- **MongoDB (`MONGODB_URI`):** Chuỗi kết nối MongoDB Local hoặc Atlas.
+- **JWT (`JWT_SECRET`, `JWT_EXPIRATION_MS`):** Chuỗi bí mật tối thiểu 32 byte.
+- **PayOS (`PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`):** Khóa lấy từ kênh thanh toán PayOS.
+- **Dữ liệu mẫu (`APP_SEED_SAMPLE_DATA`):** Đặt `true` nếu muốn tự nạp tài khoản và dữ liệu mẫu khi DB trống.
+- **SMTP (tùy chọn cho quên mật khẩu OTP):** Cấu hình `spring.mail.*` nếu dùng gửi email thật (khi chưa cấu hình SMTP, hệ thống xử lý ở chế độ log/dev).
+
+*(File `.env` đã được khai báo trong `.gitignore` để không lộ khóa bí mật khi đẩy lên Git.)*
+
+### 5.3. Khởi Chạy & Kiểm Thử
 
 ```powershell
-# Chạy toàn bộ Test Suites kiểm thử
+# Chạy toàn bộ 24 Test Suites (140 tests)
 .\gradlew.bat test
+
+# Đóng gói JAR chạy độc lập
+.\gradlew.bat bootJar
 
 # Khởi chạy ứng dụng Spring Boot
 .\gradlew.bat bootRun
 ```
 
-Sau khi khởi chạy thành công, truy cập trình duyệt tại địa chỉ:
-👉 **`http://localhost:8080`**
+Sau khi khởi động thành công, truy cập: **`http://localhost:8080`**
 
 ---
 
 ## 🧪 6. Kết Quả Kiểm Thử (Automated Test Report)
 
-Dự án áp dụng phương pháp kiểm thử tích hợp tự động (Integration Testing) với độ bao phủ cao. Toàn bộ **114/114 test cases** thuộc **20 test suites** đều đạt kết quả xuất sắc:
+Toàn bộ **140 / 140 test cases** thuộc **24 test suites** đều vượt qua (**0 failures, 0 errors, 0 skipped**):
 
 | Test Suite | Nội Dung Kiểm Thử | Số Tests | Kết Quả |
 | :--- | :--- | :---: | :---: |
-| `AcidTransactionIntegrityIntegrationTest` | Toàn vẹn giao dịch tài chính, Rollback số dư, Check constraint ví | 2 | ✅ PASS |
-| `AdminCoreEnhancementsIntegrationTest` | Dashboard KPI, Phê duyệt KYC, Khóa tài khoản, Báo cáo | 9 | ✅ PASS |
-| `AuthValidationLimitsIntegrationTest` | Đăng ký, Đăng nhập, Giới hạn độ dài, Ràng buộc mật khẩu | 11 | ✅ PASS |
-| `BecomeTutorIntegrationTest` | Nộp hồ sơ ứng tuyển làm giảng viên, Tải lên bằng cấp | 3 | ✅ PASS |
-| `ChatMongoIntegrationTest` | Kết nối MongoDB, Gửi nhận tin nhắn, Thẻ đề xuất ca học 1-1 | 1 | ✅ PASS |
-| `CourseModerationIntegrationTest` | Quy trình kiểm duyệt khóa học, Từ chối kèm lý do | 6 | ✅ PASS |
-| `MessengerHubIntegrationTest` | Trạm điều phối tin nhắn Realtime & Chatbot tư vấn | 4 | ✅ PASS |
-| `NotificationIntegrationTest` | Trung tâm thông báo hệ thống, Đánh dấu đã đọc | 3 | ✅ PASS |
-| `OptimizationVerificationTest` | Tối ưu hóa truy vấn CSDL, Batching & Caching | 3 | ✅ PASS |
-| `PaymentPayOsIntegrationTest` | Tạo giao dịch VietQR PayOS, Xử lý Webhook nạp tiền | 5 | ✅ PASS |
-| `PayoutApprovalIntegrationTest` | Rút tiền ví gia sư, Kiểm tra số dư, Admin đối soát | 6 | ✅ PASS |
-| `ProfileAndUserManagementIntegrationTest` | Cập nhật hồ sơ cá nhân, Đổi mật khẩu, Avatar | 6 | ✅ PASS |
-| `PublicFlowIntegrationTest` | Trang chủ, Tìm kiếm gia sư, Xem chi tiết, Khóa học video | 22 | ✅ PASS |
-| `StudentCaHocAndPaymentIntegrationTest` | Học viên đặt ca học, Thanh toán trừ số dư ví | 10 | ✅ PASS |
-| `StudentLearningIntegrationTest` | Học khóa học video, Ghi nhận tiến độ xem bài giảng | 2 | ✅ PASS |
-| `StudywithmeApiApplicationTests` | Khởi tạo Spring Application Context & Bean Mapping | 1 | ✅ PASS |
-| `TeacherKycIntegrationTest` | Quy trình đối soát giấy tờ bằng cấp, Cấp quyền gia sư | 4 | ✅ PASS |
-| `TutorCourseStudioIntegrationTest` | Tạo khóa học, Thêm chương/bài học, Định dạng video | 7 | ✅ PASS |
-| `Wbs2TutorSlotAndBookingIntegrationTest` | Ma trận lịch rảnh tuần, Đặt ca 1-1, Ký quỹ Escrow & Giải ngân | 7 | ✅ PASS |
-| `Wbs6EntitiesIntegrationTest` | Kiểm thử thực thể kép Dual Database JPA & Mongo Document | 2 | ✅ PASS |
-| **TỔNG CỘNG** | **Toàn bộ hệ thống kiểm thử tự động** | **114 / 114** | **100% PASSED** |
+| `AcidTransactionIntegrityIntegrationTest` | Toàn vẹn giao dịch tài chính, rollback số dư, ràng buộc ví | 2 | ✅ PASS |
+| `AdminCoreEnhancementsIntegrationTest` | Dashboard KPI, duyệt KYC, khóa tài khoản, báo cáo | 9 | ✅ PASS |
+| `AuthValidationLimitsIntegrationTest` | Đăng ký, đăng nhập, giới hạn độ dài, ràng buộc mật khẩu 6–32 ký tự | 11 | ✅ PASS |
+| `BecomeTutorIntegrationTest` | Nộp hồ sơ ứng tuyển gia sư, tải lên bằng cấp | 3 | ✅ PASS |
+| `ChatMongoIntegrationTest` | Kết nối MongoDB, gửi/nhận tin nhắn, đề xuất ca học 1-1 | 1 | ✅ PASS |
+| `CourseModerationIntegrationTest` | Quy trình kiểm duyệt khóa học, từ chối kèm lý do | 6 | ✅ PASS |
+| `FileStorageAndUploadTest` | Kiểm tra magic bytes, phân quyền upload theo thư mục | 3 | ✅ PASS |
+| `MessengerHubIntegrationTest` | Nhắn tin realtime & điều phối hội thoại | 4 | ✅ PASS |
+| `NotificationIntegrationTest` | Trung tâm thông báo, đánh dấu đã đọc | 3 | ✅ PASS |
+| `OpenInViewSerializationIntegrationTest` | Kiểm tra serialize JSON khi tắt `open-in-view` | 1 | ✅ PASS |
+| `OptimizationVerificationTest` | Tối ưu hóa truy vấn, caching & batching | 4 | ✅ PASS |
+| `PaymentPayOsIntegrationTest` | Tạo link VietQR PayOS, webhook & callback đơn hàng / 1-1 | 9 | ✅ PASS |
+| `PayoutApprovalIntegrationTest` | Duyệt/từ chối rút tiền ví gia sư, hoàn tiền khi từ chối | 6 | ✅ PASS |
+| `PerformanceAndPaginationIntegrationTest` | Phân trang và hiệu năng truy vấn | 2 | ✅ PASS |
+| `ProfileAndUserManagementIntegrationTest` | Cập nhật hồ sơ, đổi mật khẩu, làm mới/thu hồi JWT, xóa tài khoản | 8 | ✅ PASS |
+| `PublicFlowIntegrationTest` | Trang chủ, tìm kiếm gia sư, xem chi tiết, khóa học công khai | 22 | ✅ PASS |
+| `SecurityAuditRegressionTest` | Chống giả mạo `orderCode`, xóa chéo file, đặt lịch 0đ / < 30 phút | 10 | ✅ PASS |
+| `StudentCaHocAndPaymentIntegrationTest` | Đặt ca học 1-1, ký quỹ ví/PayOS, hủy ca, đánh giá | 10 | ✅ PASS |
+| `StudentLearningIntegrationTest` | Ghi danh khóa học video, lưu tiến độ bài giảng | 2 | ✅ PASS |
+| `StudywithmeApiApplicationTests` | Khởi tạo Spring Application Context | 1 | ✅ PASS |
+| `TeacherKycIntegrationTest` | Đối soát chứng chỉ KYC, cấp/thu hồi quyền gia sư | 4 | ✅ PASS |
+| `TutorCourseStudioIntegrationTest` | Tạo/sửa khóa học, chương/bài học, video demo | 10 | ✅ PASS |
+| `Wbs2TutorSlotAndBookingIntegrationTest` | Lịch rảnh tuần, đặt ca 1-1, ký quỹ & giải ngân ví | 7 | ✅ PASS |
+| `Wbs6EntitiesIntegrationTest` | Thực thể kép SQL Server JPA & MongoDB Document | 2 | ✅ PASS |
+| **TỔNG CỘNG** | **Toàn bộ bộ kiểm thử tự động** | **140 / 140** | **100% PASSED** |
 
 ---
 
-## 👥 7. Phân Quyền & Tài Khoản Mẫu (Demo Accounts)
+## 👥 7. Tài Khoản Mẫu (Khi bật `APP_SEED_SAMPLE_DATA=true`)
 
-| Vai trò | Email đăng nhập | Mật khẩu | Chức năng truy cập |
+Tài khoản Admin mặc định (`admin@studywithme.vn`) được khởi tạo với mật khẩu từ biến `APP_INIT_ADMIN_PASSWORD` (mặc định dev: `Admin@123456`). Khi bật `APP_SEED_SAMPLE_DATA=true`, hệ thống nạp thêm các tài khoản mẫu trong `DataSeeder`:
+
+| Vai trò | Email đăng nhập | Mật khẩu | Chức năng chính |
 | :--- | :--- | :---: | :--- |
-| **Quản trị viên (Admin)** | `admin@studywithme.vn` | `123456` | Cổng Quản trị (`/admin`) |
-| **Gia sư (Giảng viên)** | `giangvien@studywithme.vn` | `123456` | Cổng Giảng viên (`/tutor/dashboard`), Lịch dạy (`/tutor/schedule`), Ca học (`/tutor/ca-hoc`) |
-| **Học viên (Student)** | `hocvien@studywithme.vn` | `123456` | Đặt lịch kèm 1-1, Mua khóa học, Nạp ví, Nhắn tin chat |
+| **Quản trị viên (Admin)** | `admin@admin.com` | `123456` | Cổng Quản trị (`/admin`) |
+| **Gia sư (Giảng viên)** | `tutor@tutor.com` | `123456` | Cổng Giảng viên (`/tutor/dashboard`), Lịch dạy, Ca học, Studio |
+| **Học viên (Student)** | `student@studywithme.vn` | `Student@123456` | Đặt lịch 1-1, Mua khóa học, Học video, Chat realtime |
 
 ---
 
-## 📜 8. Bản Quyền & Giấy Phép (License)
+## 📜 8. Bản Quyền
 Dự án được xây dựng phục vụ Đồ án Tốt nghiệp (ĐATN) chuyên ngành Kỹ thuật Phần mềm / Công nghệ Thông tin.  
-Bản quyền thuộc về nhóm phát triển **StudyWithMe © 2025 - 2026**.
+**StudyWithMe © 2025 - 2026**.

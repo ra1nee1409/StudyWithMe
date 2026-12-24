@@ -181,7 +181,7 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between text-xs text-on-surface-variant">
                 <span class="text-[11px] font-bold text-tertiary uppercase tracking-wider"
-                      th:text="${kh.thePhanLoai ?: 'Khóa học'}">THPT</span>
+                      th:text="${kh.thePhanLoai == null ? 'Khóa học' : (kh.thePhanLoai == 'CAP_1' ? 'Tiểu học' : (kh.thePhanLoai == 'CAP_2' ? 'THCS' : (kh.thePhanLoai == 'CAP_3' ? 'THPT' : kh.thePhanLoai)))}">THPT</span>
                 <div class="flex items-center gap-1 text-status-warning font-bold">
                   <span class="material-symbols-outlined text-[14px]">star</span>
                   <span th:text="${kh.diemDanhGiaTrungBinh != null ? kh.diemDanhGiaTrungBinh : '5.0'}">5.0</span>
@@ -555,7 +555,7 @@
   </div>
 
   <!-- ==================== MODAL 4: THÊM / SỬA BÀI HỌC VIDEO ==================== -->
-  <div id="modal-add-lesson" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-add-lesson" style="z-index: 60;" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-surface-card rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-surface-container space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-surface-container/40">
         <div class="flex items-center gap-2">
@@ -625,7 +625,7 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="tutorToast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="tutorToast" style="z-index: 70;" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-surface-card border border-surface-container text-on-surface px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3">
       <div id="tutorToastIcon" class="w-8 h-8 rounded-xl bg-status-success/15 text-status-success flex items-center justify-center shrink-0">
         <span class="material-symbols-outlined text-[20px]">check_circle</span>

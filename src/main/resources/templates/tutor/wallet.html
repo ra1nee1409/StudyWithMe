@@ -170,7 +170,7 @@
                         th:classappend="${gd.soTienBienDong != null && gd.soTienBienDong.compareTo(new java.math.BigDecimal(0)) >= 0} ? 'bg-status-success/10 text-status-success' : 'bg-primary/10 text-primary'">
                     <span class="material-symbols-outlined text-[14px]"
                           th:text="${gd.soTienBienDong != null && gd.soTienBienDong.compareTo(new java.math.BigDecimal(0)) >= 0} ? 'arrow_downward' : 'arrow_upward'">arrow_downward</span>
-                    <span th:text="${gd.loaiGiaoDich != null ? gd.loaiGiaoDich.name() : 'Cộng tiền'}">Cộng tiền</span>
+                    <span th:text="${gd.loaiGiaoDich == null ? 'Cộng tiền' : (gd.loaiGiaoDich.name() == 'TIEN_BAN_KHOA_HOC' ? 'Bán khóa học' : (gd.loaiGiaoDich.name() == 'TIEN_DAY_GIA_SU' ? 'Dạy gia sư' : (gd.loaiGiaoDich.name() == 'RUT_TIEN_VE_NGAN_HANG' ? 'Rút tiền ngân hàng' : (gd.loaiGiaoDich.name() == 'HOAN_TIEN_RUT_BI_TU_CHOI' ? 'Hoàn tiền rút' : (gd.loaiGiaoDich.name() == 'HOAN_TIEN_DON_HANG' ? 'Hoàn tiền đơn hàng' : gd.loaiGiaoDich.name())))))}">Cộng tiền</span>
                   </span>
                 </td>
                 <td class="py-3.5 px-6 text-on-surface font-medium max-w-xs truncate"

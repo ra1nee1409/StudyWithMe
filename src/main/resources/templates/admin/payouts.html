@@ -55,7 +55,7 @@
           <div class="flex flex-col">
             <span class="text-xs text-on-surface-variant font-medium">Tổng tiền chờ giải ngân</span>
             <span class="text-2xl font-extrabold text-tertiary tracking-tight mt-1" 
-                  th:text="${thongKeRutTien != null && thongKeRutTien.tongTienChoXuLy != null ? #numbers.formatDecimal(thongKeRutTien.tongTienChoXuLy, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                  th:text="${thongKeRutTien != null && thongKeRutTien.tongTienChoXuLy != null ? #numbers.formatDecimal(thongKeRutTien.tongTienChoXuLy, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
               0 đ
             </span>
             <span class="text-[11px] text-tertiary font-semibold mt-1 flex items-center gap-1">
@@ -91,7 +91,7 @@
           <div class="flex flex-col">
             <span class="text-xs text-on-surface-variant font-medium">Đã giải ngân thành công</span>
             <span class="text-2xl font-extrabold text-status-success tracking-tight mt-1" 
-                  th:text="${thongKeRutTien != null && thongKeRutTien.tongTienDaChuyen != null ? #numbers.formatDecimal(thongKeRutTien.tongTienDaChuyen, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                  th:text="${thongKeRutTien != null && thongKeRutTien.tongTienDaChuyen != null ? #numbers.formatDecimal(thongKeRutTien.tongTienDaChuyen, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
               0 đ
             </span>
             <span class="text-[11px] text-status-success font-semibold mt-1 flex items-center gap-1">
@@ -217,7 +217,7 @@
                   <!-- Số tiền rút -->
                   <td class="py-3.5 px-4 text-right">
                     <span class="text-sm font-extrabold text-tertiary" 
-                          th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                          th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                       2,000,000 đ
                     </span>
                   </td>
@@ -241,7 +241,7 @@
                   <!-- Số dư ví còn lại -->
                   <td class="py-3.5 px-4">
                     <span class="font-semibold text-on-surface" 
-                          th:text="${yc.soDuViHienTai != null ? #numbers.formatDecimal(yc.soDuViHienTai, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                          th:text="${yc.soDuViHienTai != null ? #numbers.formatDecimal(yc.soDuViHienTai, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                       4,850,000 đ
                     </span>
                   </td>
@@ -253,7 +253,7 @@
                       <button type="button"
                               th:data-id="${yc.id}"
                               th:data-tutor="${yc.tenGiangVien}"
-                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
+                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}"
                               th:data-bank="${yc.tenNganHang}"
                               th:data-account="${yc.soTaiKhoan}"
                               th:data-owner="${yc.tenChuTaiKhoan}"
@@ -267,7 +267,7 @@
                       <button type="button"
                               th:data-id="${yc.id}"
                               th:data-tutor="${yc.tenGiangVien}"
-                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
+                              th:data-amount="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}"
                               onclick="openRejectModal(this.dataset.id, this.dataset.tutor, this.dataset.amount)"
                               class="px-3 py-1.5 rounded-lg bg-status-error/10 text-status-error border border-status-error/20 font-bold hover:bg-status-error hover:text-white transition-all flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">close</span>
@@ -311,7 +311,7 @@
                   <td class="py-3.5 px-4 font-bold text-primary" th:text="${'#YC-' + yc.id}">#YC-1</td>
                   <td class="py-3.5 px-4 font-semibold text-on-surface tutor-name" th:text="${yc.tenGiangVien}">Cô Mai Anh</td>
                   <td class="py-3.5 px-4 text-right font-extrabold text-status-success" 
-                      th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                      th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                     1,500,000 đ
                   </td>
                   <td class="py-3.5 px-4">
@@ -367,7 +367,7 @@
                   <td class="py-3.5 px-4 font-bold text-primary" th:text="${'#YC-' + yc.id}">#YC-2</td>
                   <td class="py-3.5 px-4 font-semibold text-on-surface tutor-name" th:text="${yc.tenGiangVien}">Thầy Lê Quốc Bảo</td>
                   <td class="py-3.5 px-4 text-right font-extrabold text-status-error" 
-                      th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                      th:text="${yc.soTienRut != null ? #numbers.formatDecimal(yc.soTienRut, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                     5,000,000 đ
                   </td>
                   <td class="py-3.5 px-4">

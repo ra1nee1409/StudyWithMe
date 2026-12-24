@@ -20,8 +20,12 @@
           <h1 class="text-2xl font-bold text-on-surface tracking-tight">Học Viên Của Tôi</h1>
           <p class="text-xs text-on-surface-variant">Theo dõi tiến độ, chuyên cần và liên lạc trực tiếp với học sinh trong các lớp của bạn.</p>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="px-3 py-1.5 rounded-xl bg-accent-coral-subtle text-tertiary-container font-bold text-xs"
+        <div class="flex flex-wrap items-center gap-3">
+          <div th:if="${!#lists.isEmpty(danhSachHocVien) or !#lists.isEmpty(danhSachCaHoc1k1)}" class="relative w-64">
+            <input type="text" id="tutorStudentSearchInput" oninput="filterTutorStudents()" placeholder="Tìm tên hoặc email học viên..." class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-xs border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
+            <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline">search</span>
+          </div>
+          <span class="px-3 py-1.5 rounded-xl bg-accent-coral-subtle text-tertiary-container font-bold text-xs whitespace-nowrap"
                 th:text="'Tổng cộng: ' + ${#lists.size(danhSachHocVien) + #lists.size(danhSachCaHoc1k1)} + ' lượt đăng ký'">
             Tổng cộng: 0 học viên
           </span>
@@ -56,7 +60,9 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container/30">
-              <tr th:each="ca : ${danhSachCaHoc1k1}" class="hover:bg-surface-container-low/40 transition-colors">
+              <tr th:each="ca : ${danhSachCaHoc1k1}"
+                  th:attr="data-search=${(ca.tenHocVien ?: '') + ' ' + (ca.emailHocVien ?: '') + ' ' + (ca.maDatLich ?: '') + ' ' + (ca.tenMonHoc ?: '')}"
+                  class="tutor-student-row hover:bg-surface-container-low/40 transition-colors">
                 <td class="py-3.5 px-6">
                   <span class="font-bold text-on-surface block" th:text="${ca.tenHocVien ?: 'Học viên'}">Học viên</span>
                   <span class="text-[11px] text-on-surface-variant" th:text="${ca.emailHocVien ?: ''}">email</span>
@@ -81,10 +87,6 @@
       <div th:unless="${#lists.isEmpty(danhSachHocVien)}" class="bg-surface-card rounded-2xl shadow-sm border border-surface-container/40 overflow-hidden">
         <div class="p-4 border-b border-surface-container/40 flex flex-wrap items-center justify-between gap-3">
           <span class="text-xs font-bold text-on-surface" th:text="'Danh sách ' + ${#lists.size(danhSachHocVien)} + ' học viên đang theo học'">Danh sách</span>
-          <div class="relative w-64">
-            <input type="text" id="tutorStudentSearchInput" oninput="filterTutorStudents()" placeholder="Tìm tên hoặc email học viên..." class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-xs border border-surface-container focus:outline-none focus:ring-1 focus:ring-tertiary-container">
-            <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline">search</span>
-          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -124,6 +126,8 @@
         </div>
       </div>
 
+      <p id="tutorStudentGlobalNoMatch" class="hidden text-center text-xs text-on-surface-variant py-6 bg-surface-card rounded-2xl border border-dashed border-surface-container/60">Không tìm thấy học viên phù hợp với từ khóa.</p>
+
     </main>
   </div>
 
@@ -138,7 +142,7 @@
         row.style.display = match ? '' : 'none';
         if (match) visible++;
       });
-      const noMatch = document.getElementById('tutorStudentNoMatch');
+      const noMatch = document.getElementById('tutorStudentGlobalNoMatch') || document.getElementById('tutorStudentNoMatch');
       if (noMatch) noMatch.classList.toggle('hidden', rows.length === 0 || visible > 0);
     }
   </script>

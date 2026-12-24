@@ -70,6 +70,35 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
             throw new IllegalStateException("Bạn không thể tự xóa tài khoản của chính mình khi đang đăng nhập.");
         }
 
+        // Bảo vệ dữ liệu học viên & tài chính: chặn xóa cứng nếu đang có ca học ký quỹ, lệnh rút chờ duyệt hoặc học viên đã ghi danh
+        Integer activeStudentEscrow = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM dat_lich_1k1 WHERE hoc_vien_id = ? AND trang_thai IN ('DA_THANH_TOAN_KY_QUY', 'DANG_DIEN_RA')",
+                Integer.class, id);
+        if (activeStudentEscrow != null && activeStudentEscrow > 0) {
+            throw new IllegalStateException("Tài khoản học viên đang có ca học 1-1 đã ký quỹ/đang diễn ra. Hãy dùng chức năng Tạm khóa thay vì xóa vĩnh viễn.");
+        }
+        List<Long> checkGvIds = jdbcTemplate.queryForList("SELECT id FROM ho_so_giang_vien WHERE nguoi_dung_id = ?", Long.class, id);
+        for (Long gvId : checkGvIds) {
+            Integer activeTutorEscrow = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM dat_lich_1k1 WHERE giang_vien_id = ? AND trang_thai IN ('DA_THANH_TOAN_KY_QUY', 'DANG_DIEN_RA')",
+                    Integer.class, gvId);
+            Integer pendingPayouts = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM yeu_cau_rut_tien WHERE giang_vien_id = ? AND trang_thai = 'CHO_XU_LY'",
+                    Integer.class, gvId);
+            Integer enrolledCourseStudents = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM ghi_danh_khoa_hoc WHERE khoa_hoc_id IN (SELECT id FROM khoa_hoc WHERE giang_vien_id = ?)",
+                    Integer.class, gvId);
+            Integer enrolledClassStudents = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM dang_ky_lop_hoc WHERE lop_hoc_id IN (SELECT id FROM lop_hoc_truc_tuyen WHERE giang_vien_id = ?)",
+                    Integer.class, gvId);
+            if ((activeTutorEscrow != null && activeTutorEscrow > 0)
+                    || (pendingPayouts != null && pendingPayouts > 0)
+                    || (enrolledCourseStudents != null && enrolledCourseStudents > 0)
+                    || (enrolledClassStudents != null && enrolledClassStudents > 0)) {
+                throw new IllegalStateException("Giảng viên đang có học viên đã ghi danh, ca học ký quỹ hoặc lệnh rút tiền chờ duyệt. Vui lòng Tạm khóa tài khoản thay vì xóa vĩnh viễn.");
+            }
+        }
+
         log.info("Bắt đầu quy trình xóa vĩnh viễn tài khoản ID #{}, Email: {} khỏi CSDL...", id, user.getEmail());
 
         // 1. Xóa dữ liệu học viên & liên kết theo đúng thứ tự khóa ngoại (bảng con trước don_hang)
@@ -115,8 +144,8 @@ public class AdminNguoiDungServiceImpl implements AdminNguoiDungService {
                 jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'KHOA_HOC' AND muc_tieu_id = ?", cId);
                 jdbcTemplate.update("DELETE FROM khoa_hoc WHERE id = ?", cId);
             }
-            jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE loai_yeu_thich = 'GIA_SU' AND muc_tieu_id = ?", gvId);
-            jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'GIA_SU' AND muc_tieu_id = ?", gvId);
+            jdbcTemplate.update("DELETE FROM danh_sach_yeu_thich WHERE loai_yeu_thich = 'GIANG_VIEN' AND muc_tieu_id = ?", gvId);
+            jdbcTemplate.update("DELETE FROM danh_gia_nhan_xet WHERE loai_danh_gia = 'GIANG_VIEN' AND muc_tieu_id = ?", gvId);
             jdbcTemplate.update("DELETE FROM ho_so_giang_vien WHERE id = ?", gvId);
         }
 

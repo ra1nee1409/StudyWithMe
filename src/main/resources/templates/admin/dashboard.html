@@ -63,10 +63,10 @@
             </div>
           </div>
           <div>
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-2xl xl:text-3xl font-semibold text-on-surface tracking-tight" id="kpi-doanh-thu"
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <span class="text-xl 2xl:text-2xl font-semibold text-on-surface tracking-tight whitespace-nowrap" id="kpi-doanh-thu"
                     th:text="${#numbers.formatDecimal(tongDoanhThu ?: 0, 0, 'POINT', 0, 'COMMA')}">0</span>
-              <span class="text-xs font-medium text-primary">VNĐ</span>
+              <span class="text-xs font-medium text-primary whitespace-nowrap">VNĐ</span>
             </div>
             <p class="text-xs text-status-success mt-1">Đơn hàng đã thanh toán thành công</p>
           </div>

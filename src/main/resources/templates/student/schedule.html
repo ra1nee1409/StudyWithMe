@@ -23,16 +23,16 @@
           <p class="text-xs text-on-surface-variant">Xem các buổi học trực tuyến trong tuần và chuẩn bị bài vở trước khi
             vào lớp.</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="shiftScheduleWeek(-1)"
-            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="btnSchedulePrev" onclick="shiftScheduleWeek(-1)"
+            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer whitespace-nowrap">
             <span class="material-symbols-outlined text-[16px]">chevron_left</span>
             <span>Tuần trước</span>
           </button>
           <button type="button" id="scheduleWeekLabel" onclick="shiftScheduleWeek(0)" title="Về tuần hiện tại"
-            class="px-3 py-2 rounded-xl bg-accent-cyan-subtle text-primary font-bold text-xs cursor-pointer">Tuần này (Hiện tại)</button>
-          <button type="button" onclick="shiftScheduleWeek(1)"
-            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer">
+            class="px-3 py-2 rounded-xl bg-accent-cyan-subtle text-primary font-bold text-xs cursor-pointer whitespace-nowrap">Tuần này (Hiện tại)</button>
+          <button type="button" id="btnScheduleNext" onclick="shiftScheduleWeek(1)"
+            class="px-3 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface hover:bg-surface-container border border-surface-container flex items-center gap-1 cursor-pointer whitespace-nowrap">
             <span>Tuần sau</span>
             <span class="material-symbols-outlined text-[16px]">chevron_right</span>
           </button>

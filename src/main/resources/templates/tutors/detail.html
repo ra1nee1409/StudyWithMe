@@ -143,7 +143,7 @@
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-brand-700 border border-indigo-100"
-                                          th:text="${cc.loaiChungChi}">BẰNG ĐẠI HỌC</span>
+                                          th:text="${cc.loaiChungChi == null ? 'Chứng chỉ' : (cc.loaiChungChi.name() == 'BANG_DAI_HOC' ? 'Bằng Đại học' : (cc.loaiChungChi.name() == 'BANG_THAC_SI' ? 'Bằng Thạc sĩ' : (cc.loaiChungChi.name() == 'CHUNG_CHI_SU_PHAM' ? 'Chứng chỉ Sư phạm' : (cc.loaiChungChi.name() == 'CHUNG_CHI_NGOAI_NGU' ? 'Chứng chỉ Ngoại ngữ' : (cc.loaiChungChi.name() == 'GIAY_KHEN_GIAI_THUONG' ? 'Giải thưởng' : cc.loaiChungChi.name())))))}">Bằng Đại học</span>
                                     <span class="text-emerald-600 text-xs font-semibold flex items-center gap-0.5">
                                         <span class="material-symbols-outlined text-xs">verified</span> Đã duyệt
                                     </span>

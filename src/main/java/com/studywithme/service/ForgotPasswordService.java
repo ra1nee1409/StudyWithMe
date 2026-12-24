@@ -30,6 +30,7 @@ public class ForgotPasswordService {
     private static final long OTP_TTL_SECONDS = 15 * 60;
     private static final long RESEND_COOLDOWN_SECONDS = 60;
     private static final int MAX_ATTEMPTS = 5;
+    private static final int MAX_OTP_STORE_SIZE = 5000;
 
     private final NguoiDungRepository nguoiDungRepository;
     private final PasswordEncoder passwordEncoder;
@@ -65,6 +66,12 @@ public class ForgotPasswordService {
         }
 
         Instant now = Instant.now();
+        if (otpStore.size() >= MAX_OTP_STORE_SIZE) {
+            otpStore.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt));
+            if (otpStore.size() >= MAX_OTP_STORE_SIZE) {
+                throw new IllegalStateException("Hệ thống đang bận xử lý yêu cầu OTP. Vui lòng thử lại sau ít phút.");
+            }
+        }
         OtpEntry existing = otpStore.get(email);
         if (existing != null && now.isBefore(existing.createdAt.plusSeconds(RESEND_COOLDOWN_SECONDS))) {
             throw new IllegalArgumentException("Vui lòng đợi 60 giây trước khi yêu cầu gửi lại mã OTP.");

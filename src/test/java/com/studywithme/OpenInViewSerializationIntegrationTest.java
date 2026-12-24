@@ -37,6 +37,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -513,6 +514,45 @@ class OpenInViewSerializationIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.duLieu.trangThai").value("DA_HUY"))
                     .andExpect(jsonPath("$.duLieu.tenHocVien").value("Học Viên OIV " + tag));
+
+            // Regression Finding #1: POST /api/tutor/lich-day & toggle không bị LazyInitializationException khi open-in-view=false
+            MvcResult createdSlotRes = mockMvc.perform(post("/api/tutor/lich-day")
+                            .header("Authorization", "Bearer " + tutorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"thuTrongTuan\":\"CHU_NHAT\",\"gioBatDau\":\"03:00\",\"gioKetThuc\":\"03:30\",\"hocPhiMoiGio\":120000}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.duLieu.tenGiangVien").value("Cô Nguyễn Thu Hà"))
+                    .andReturn();
+            long createdSlotId = ((Number) JsonPath.read(createdSlotRes.getResponse().getContentAsString(), "$.duLieu.id")).longValue();
+
+            mockMvc.perform(put("/api/tutor/lich-day/" + createdSlotId + "/toggle")
+                            .header("Authorization", "Bearer " + tutorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duLieu.trangThai").value("TAM_KHOA"))
+                    .andExpect(jsonPath("$.duLieu.tenGiangVien").value("Cô Nguyễn Thu Hà"));
+
+            mockMvc.perform(delete("/api/tutor/lich-day/" + createdSlotId)
+                            .header("Authorization", "Bearer " + tutorToken))
+                    .andExpect(status().isOk());
+
+            // Regression Finding #2 & #3: Chặn ROLE_QUAN_TRI đặt ca 1-1 và chặn học phí 1.000đ khi gia sư chưa có slot
+            LocalDateTime slot3Start = LocalDateTime.now().plusDays(6).withHour(16).withMinute(0).withSecond(0).withNano(0);
+            mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(String.format(
+                                    "{\"giangVienId\":%d,\"monHocId\":%d,\"thoiGianBatDau\":\"%s\",\"thoiGianKetThuc\":\"%s\",\"hocPhiCaHoc\":150000}",
+                                    tutorProfile.getId(), childCat.getId(), slot3Start, slot3Start.plusHours(1))))
+                    .andExpect(status().isBadRequest());
+
+            mockMvc.perform(post("/api/hoc-vien/dat-lich-1k1")
+                            .header("Authorization", "Bearer " + studentToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(String.format(
+                                    "{\"giangVienId\":%d,\"monHocId\":%d,\"thoiGianBatDau\":\"%s\",\"thoiGianKetThuc\":\"%s\",\"hocPhiCaHoc\":1000}",
+                                    tutorProfile.getId(), childCat.getId(), slot3Start, slot3Start.plusHours(1))))
+                    .andExpect(status().isBadRequest());
         } finally {
             // Dọn sạch dữ liệu test theo đúng thứ tự khóa ngoại
             if (tutorProfile != null) {

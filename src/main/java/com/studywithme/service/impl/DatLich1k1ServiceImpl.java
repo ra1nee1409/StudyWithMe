@@ -66,12 +66,21 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
     private boolean demoPaymentEnabled;
 
     private static final BigDecimal MIN_HOC_PHI_1K1_VND = BigDecimal.valueOf(1000);
+    private static final BigDecimal DEFAULT_MIN_HOURLY_1K1_VND = BigDecimal.valueOf(30000);
 
     @Override
     @Transactional
     public DatLich1k1 taoYeuCauDatLich(Long hocVienId, DatCaHoc1k1Request request) {
         NguoiDung hocVien = nguoiDungRepository.findByIdForUpdate(hocVienId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học viên ID: " + hocVienId));
+
+        boolean isNonStudentRole = hocVien.getDanhSachVaiTro() != null
+                && hocVien.getDanhSachVaiTro().stream().anyMatch(v ->
+                        v.getTenVaiTro() == com.studywithme.entity.enums.shared.VaiTroName.ROLE_GIANG_VIEN
+                        || v.getTenVaiTro() == com.studywithme.entity.enums.shared.VaiTroName.ROLE_QUAN_TRI);
+        if (isNonStudentRole) {
+            throw new IllegalArgumentException("Chỉ tài khoản học viên mới được phép đặt ca học kèm 1-1!");
+        }
 
         HoSoGiangVien giangVien = hoSoGiangVienRepository.findByIdForUpdate(request.getGiangVienId())
                 .orElseThrow(
@@ -166,14 +175,13 @@ public class DatLich1k1ServiceImpl implements DatLich1k1Service {
                     .filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
                     .min(BigDecimal::compareTo)
                     .orElse(null);
-            if (minTutorHourly != null) {
-                BigDecimal minSessionFee = minTutorHourly
-                        .multiply(BigDecimal.valueOf(durationMinutes))
-                        .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
-                if (rawFee.compareTo(minSessionFee) < 0) {
-                    throw new IllegalArgumentException(
-                            "Học phí ca học không được thấp hơn mức tối thiểu của gia sư (" + minSessionFee.toPlainString() + "đ)!");
-                }
+            BigDecimal effectiveMinHourly = minTutorHourly != null ? minTutorHourly : DEFAULT_MIN_HOURLY_1K1_VND;
+            BigDecimal minSessionFee = effectiveMinHourly
+                    .multiply(BigDecimal.valueOf(durationMinutes))
+                    .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
+            if (rawFee.compareTo(minSessionFee) < 0) {
+                throw new IllegalArgumentException(
+                        "Học phí ca học không được thấp hơn mức tối thiểu (" + minSessionFee.toPlainString() + "đ)!");
             }
             hocPhi = rawFee;
         }

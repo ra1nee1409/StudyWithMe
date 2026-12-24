@@ -136,7 +136,8 @@
 
                             <div class="flex items-center gap-2 mt-1.5 text-xs text-slate-500">
                                 <span class="flex items-center text-amber-500 font-bold gap-0.5">
-                                    <span class="material-symbols-outlined text-sm">star</span> 5.0
+                                    <span class="material-symbols-outlined text-sm">star</span>
+                                    <span th:text="${tutorRatings != null && tutorRatings[tutor.id] != null ? tutorRatings[tutor.id] : 'Mới'}">Mới</span>
                                 </span>
                                 <span>•</span>
                                 <span class="text-emerald-600 font-medium flex items-center gap-0.5">

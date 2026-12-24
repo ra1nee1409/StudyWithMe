@@ -274,27 +274,11 @@
         try {
           const cart = JSON.parse(localStorage.getItem('studywithme_cart') || '[]');
           const fallbackContainer = document.getElementById('clientItemsFallback');
-          let total = 0;
-          if (cart.length > 0) {
-            const escChk = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-            cart.forEach(item => {
-              total += (item.price || 0);
-              const safeThumb = (item.thumbnail && /^(https?:\/\/|\/(?!\/))/.test(item.thumbnail)) ? item.thumbnail : '/images/logo.png';
-              const div = document.createElement('div');
-              div.className = 'p-3 rounded-2xl bg-surface-container-low border border-surface-container flex items-center gap-3';
-              div.innerHTML = `
-                <input type="hidden" name="courseIds" value="${Number(item.id) || ''}">
-                <img src="${escChk(safeThumb)}" alt="${escChk(item.title)}" class="w-14 h-12 rounded-xl object-cover shrink-0 border border-surface-container">
-                <div class="flex-1 min-w-0">
-                  <h3 class="font-bold text-xs text-on-surface truncate">${escChk(item.title)}</h3>
-                  <span class="text-[11px] text-primary font-bold block">${new Intl.NumberFormat('vi-VN').format(item.price || 0)} đ</span>
-                </div>
-              `;
-              fallbackContainer.appendChild(div);
-            });
-            const fmt = new Intl.NumberFormat('vi-VN').format(total) + ' đ';
-            document.getElementById('txtSubtotal').textContent = fmt;
-            document.getElementById('txtFinalTotal').textContent = fmt;
+          const cartIds = cart.map(item => Number(item.id)).filter(id => Number.isFinite(id) && id > 0);
+          if (cartIds.length > 0) {
+            // Chuyển hướng có ?courseIds=... để server luôn tính đúng giá mới nhất từ DB, tránh lệch giá localStorage vs PayOS
+            window.location.replace('/checkout?courseIds=' + encodeURIComponent(cartIds.join(',')));
+            return;
           } else {
             document.getElementById('btnSubmitPayment').disabled = true;
             document.getElementById('btnSubmitPayment').classList.add('opacity-50', 'cursor-not-allowed');

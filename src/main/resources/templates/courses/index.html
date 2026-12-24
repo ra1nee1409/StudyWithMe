@@ -281,7 +281,7 @@
                   <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
                     <span th:if="${course.thePhanLoai != null}" 
                           class="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-primary text-white shadow-xs"
-                          th:text="${course.thePhanLoai}">THPT</span>
+                          th:text="${course.thePhanLoai == 'CAP_1' ? 'Tiểu học' : (course.thePhanLoai == 'CAP_2' ? 'THCS' : (course.thePhanLoai == 'CAP_3' ? 'THPT' : course.thePhanLoai))}">THPT</span>
                     <span th:if="${course.giaKhuyenMai != null and course.giaKhuyenMai.compareTo(course.giaGoc) < 0 and course.giaGoc.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
                           class="px-2 py-1 rounded-md text-[10px] font-bold bg-error text-white shadow-xs"
                           th:text="'-' + ${#numbers.formatDecimal((1 - course.giaKhuyenMai.doubleValue() / course.giaGoc.doubleValue()) * 100, 0, 0)} + '%'">

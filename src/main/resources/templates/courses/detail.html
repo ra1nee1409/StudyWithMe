@@ -36,7 +36,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <span th:if="${course.thePhanLoai != null}"
                 class="px-2.5 py-1 rounded-md text-xs font-medium bg-primary text-white"
-                th:text="${course.thePhanLoai}">THPT</span>
+                th:text="${course.thePhanLoai == 'CAP_1' ? 'Tiểu học' : (course.thePhanLoai == 'CAP_2' ? 'THCS' : (course.thePhanLoai == 'CAP_3' ? 'THPT' : course.thePhanLoai))}">THPT</span>
               <span th:if="${course.danhMuc != null}"
                 class="px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant"
                 th:text="${course.danhMuc.tenDanhMuc}">Toán học</span>
@@ -369,6 +369,15 @@
       const title = btn.getAttribute('data-title');
       const price = parseFloat(btn.getAttribute('data-price') || '0');
       const thumbnail = btn.getAttribute('data-thumb');
+
+      try {
+        const u = JSON.parse(localStorage.getItem('studywithme_user') || 'null');
+        const roles = Array.isArray(u?.roles) ? u.roles : (Array.isArray(u?.danhSachVaiTro) ? u.danhSachVaiTro : []);
+        if (roles.includes('ROLE_GIANG_VIEN') && !roles.includes('ROLE_QUAN_TRI')) {
+          alert('Tài khoản giảng viên không được phép mua khóa học hoặc thêm vào giỏ hàng.');
+          return;
+        }
+      } catch (e) {}
 
       let cart = [];
       try {

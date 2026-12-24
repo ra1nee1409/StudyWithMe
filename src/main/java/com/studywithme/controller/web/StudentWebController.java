@@ -336,8 +336,13 @@ public class StudentWebController {
         if (userOpt.isEmpty()) {
             return org.springframework.http.ResponseEntity.ok(java.util.Map.of("yeuThich", false));
         }
-        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum =
-                com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loai.trim().toUpperCase());
+        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum;
+        try {
+            loaiEnum = com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loai.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(java.util.Map.of("yeuThich", false, "thongBao", "Loại mục yêu thích không hợp lệ."));
+        }
         boolean exists = danhSachYeuThichRepository.existsByNguoiDungIdAndLoaiYeuThichAndMucTieuId(
                 userOpt.get().getId(), loaiEnum, mucTieuId);
         return org.springframework.http.ResponseEntity.ok(java.util.Map.of("yeuThich", exists));
@@ -359,13 +364,24 @@ public class StudentWebController {
                     .body(java.util.Map.of("thanhCong", false, "thongBao", "Không tìm thấy tài khoản."));
         }
         String loaiStr = body != null && body.get("loai") != null ? body.get("loai").toString().trim().toUpperCase() : "";
-        Long mucTieuId = body != null && body.get("mucTieuId") != null ? Long.valueOf(body.get("mucTieuId").toString()) : null;
+        Long mucTieuId;
+        try {
+            mucTieuId = body != null && body.get("mucTieuId") != null ? Long.valueOf(body.get("mucTieuId").toString()) : null;
+        } catch (NumberFormatException ex) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Mã mục yêu thích không hợp lệ."));
+        }
         if (loaiStr.isEmpty() || mucTieuId == null) {
             return org.springframework.http.ResponseEntity.badRequest()
                     .body(java.util.Map.of("thanhCong", false, "thongBao", "Thiếu thông tin mục yêu thích."));
         }
-        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum =
-                com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loaiStr);
+        com.studywithme.entity.enums.hocvien.LoaiYeuThich loaiEnum;
+        try {
+            loaiEnum = com.studywithme.entity.enums.hocvien.LoaiYeuThich.valueOf(loaiStr);
+        } catch (IllegalArgumentException ex) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Loại mục yêu thích không hợp lệ."));
+        }
         boolean exists = danhSachYeuThichRepository.existsByNguoiDungIdAndLoaiYeuThichAndMucTieuId(
                 user.getId(), loaiEnum, mucTieuId);
         if (exists) {
@@ -373,11 +389,22 @@ public class StudentWebController {
             return org.springframework.http.ResponseEntity.ok(java.util.Map.of(
                     "thanhCong", true, "yeuThich", false, "thongBao", "Đã bỏ khỏi danh sách yêu thích."));
         }
-        danhSachYeuThichRepository.save(DanhSachYeuThich.builder()
-                .nguoiDung(user)
-                .loaiYeuThich(loaiEnum)
-                .mucTieuId(mucTieuId)
-                .build());
+        boolean targetExists = loaiEnum == com.studywithme.entity.enums.hocvien.LoaiYeuThich.KHOA_HOC
+                ? khoaHocRepository.existsById(mucTieuId)
+                : hoSoGiangVienRepository.existsById(mucTieuId);
+        if (!targetExists) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(java.util.Map.of("thanhCong", false, "thongBao", "Mục yêu thích không tồn tại."));
+        }
+        try {
+            danhSachYeuThichRepository.save(DanhSachYeuThich.builder()
+                    .nguoiDung(user)
+                    .loaiYeuThich(loaiEnum)
+                    .mucTieuId(mucTieuId)
+                    .build());
+        } catch (org.springframework.dao.DataIntegrityViolationException ignored) {
+            // Chống lỗi 500 khi người dùng bấm đúp nút tim cùng lúc
+        }
         return org.springframework.http.ResponseEntity.ok(java.util.Map.of(
                 "thanhCong", true, "yeuThich", true, "thongBao", "Đã thêm vào danh sách yêu thích!"));
     }

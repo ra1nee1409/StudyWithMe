@@ -52,8 +52,8 @@ public class TutorLichDayApiController {
     @PostMapping
     public ResponseEntity<ApiResponse<LichDaySlotDto>> taoHoacCapNhatSlot(@Valid @RequestBody LichDaySlotRequest request, Principal principal) {
         HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
-        LichDayGiaSu entity = lichDayGiaSuService.taoHoacCapNhatSlot(gv.getId(), request);
-        return ResponseEntity.ok(ApiResponse.success("Lưu khung giờ lịch dạy thành công", LichDaySlotDto.fromEntity(entity)));
+        LichDaySlotDto dto = lichDayGiaSuService.taoHoacCapNhatSlotDto(gv.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Lưu khung giờ lịch dạy thành công", dto));
     }
 
     @DeleteMapping("/{id}")
@@ -66,7 +66,7 @@ public class TutorLichDayApiController {
     @PutMapping("/{id}/toggle")
     public ResponseEntity<ApiResponse<LichDaySlotDto>> toggleTrangThai(@PathVariable Long id, Principal principal) {
         HoSoGiangVien gv = getGiangVienFromPrincipal(principal);
-        LichDayGiaSu entity = lichDayGiaSuService.toggleTrangThaiSlot(gv.getId(), id);
-        return ResponseEntity.ok(ApiResponse.success("Đổi trạng thái khung giờ thành công", LichDaySlotDto.fromEntity(entity)));
+        LichDaySlotDto dto = lichDayGiaSuService.toggleTrangThaiSlotDto(gv.getId(), id);
+        return ResponseEntity.ok(ApiResponse.success("Đổi trạng thái khung giờ thành công", dto));
     }
 }

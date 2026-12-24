@@ -70,7 +70,19 @@ public class GiaSuWebController {
 
         Page<HoSoGiangVien> tutors = giaSuService.locGiaSu(effectiveKeyword, chungChi, pageable);
 
+        java.util.Map<Long, String> tutorRatings = new java.util.HashMap<>();
+        for (HoSoGiangVien t : tutors.getContent()) {
+            List<DatLich1k1> rated = datLich1k1Repository.findByGiangVienIdOrderByThoiGianBatDauDesc(t.getId()).stream()
+                    .filter(b -> b.getDanhGiaSao() != null && b.getDanhGiaSao() > 0)
+                    .toList();
+            if (!rated.isEmpty()) {
+                double avg = rated.stream().mapToInt(DatLich1k1::getDanhGiaSao).average().orElse(0.0);
+                tutorRatings.put(t.getId(), String.format(Locale.US, "%.1f", avg));
+            }
+        }
+
         model.addAttribute("tutors", tutors);
+        model.addAttribute("tutorRatings", tutorRatings);
         model.addAttribute("totalTutors", tutors.getTotalElements());
         model.addAttribute("selectedKeyword", effectiveKeyword != null ? effectiveKeyword : "");
         model.addAttribute("selectedChungChi", chungChi != null ? chungChi : "");

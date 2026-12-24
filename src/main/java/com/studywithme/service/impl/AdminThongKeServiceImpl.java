@@ -41,14 +41,22 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
     private final YeuCauRutTienRepository yeuCauRutTienRepository;
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final DangKyLopHocRepository dangKyLopHocRepository;
+    private final DatLich1k1Repository datLich1k1Repository;
 
     @Override
     @Transactional(readOnly = true)
     public ThongKeTongQuanResponse layThongKeTongQuan() {
-        // 1. KPI Doanh thu
+        // 1. KPI Doanh thu (đồng bộ với AdminTaiChinhServiceImpl: đơn hàng đã thanh toán + ca học 1-1 đã ký quỹ/hoàn thành)
         BigDecimal tongDoanhThu = donHangRepository.sumTongDoanhThu(TrangThaiThanhToan.DA_THANH_TOAN);
         if (tongDoanhThu == null) {
             tongDoanhThu = BigDecimal.ZERO;
+        }
+        List<Object[]> stats1k1 = datLich1k1Repository.sumDoanhThuTheoTrangThaiIn(List.of(
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.DA_THANH_TOAN_KY_QUY,
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.DANG_DIEN_RA,
+                com.studywithme.entity.enums.hocvien.TrangThaiDatLich.HOAN_THANH));
+        if (!stats1k1.isEmpty() && stats1k1.get(0)[0] != null) {
+            tongDoanhThu = tongDoanhThu.add((BigDecimal) stats1k1.get(0)[0]);
         }
 
         // 2. KPI Người dùng
@@ -56,7 +64,7 @@ public class AdminThongKeServiceImpl implements AdminThongKeService {
 
         // 3. KPI Khóa học & Ca học 1-1
         long tongKhoaHocDangHoatDong = khoaHocRepository.countByTrangThai(TrangThaiKhoaHoc.DA_XUAT_BAN);
-        long tongCaHoc1k1 = lopHocTrucTuyenRepository.count();
+        long tongCaHoc1k1 = datLich1k1Repository.count();
         long tongGiaSuDaDuyet = hoSoGiangVienRepository.countByTrangThaiDuyet(TrangThaiGiangVien.DA_DUYET);
 
         // 4. KPI Chờ duyệt

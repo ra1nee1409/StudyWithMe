@@ -58,8 +58,6 @@ public class AdminWebController {
     private final LopHocTrucTuyenRepository lopHocTrucTuyenRepository;
     private final DanhGiaNhanXetRepository danhGiaNhanXetRepository;
     private final AdminThongKeService adminThongKeService;
-    private final BannerService bannerService;
-    private final DanhMucService danhMucService;
     private final GiangVienKycService giangVienKycService;
     private final AdminKhoaHocService adminKhoaHocService;
     private final AdminTaiChinhService adminTaiChinhService;
@@ -316,8 +314,12 @@ public class AdminWebController {
 
     @PostMapping({"/tai-chinh/rut-tien/{id}/tu-choi", "/payouts/{id}/reject"})
     public String tuChoiRutTienAction(@PathVariable Long id,
-                                      @RequestParam(name = "lyDoTuChoi") String lyDoTuChoi,
+                                      @RequestParam(name = "lyDoTuChoi", required = false) String lyDoTuChoi,
                                       RedirectAttributes redirectAttributes) {
+        if (lyDoTuChoi == null || lyDoTuChoi.isBlank()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng nhập lý do từ chối lệnh rút tiền.");
+            return "redirect:/admin/tai-chinh/rut-tien";
+        }
         try {
             adminTaiChinhService.tuChoiRutTien(id, lyDoTuChoi);
             redirectAttributes.addFlashAttribute("message", "Đã từ chối lệnh rút tiền và hoàn tiền về ví giảng viên thành công!");
@@ -362,11 +364,17 @@ public class AdminWebController {
     }
 
     @PostMapping("/tai-chinh/cau-hinh-hoa-hong")
-    public String capNhatCauHinhHoaHongAction(@RequestParam("tyLeHoaHong") BigDecimal tyLeHoaHong,
+    public String capNhatCauHinhHoaHongAction(@RequestParam(name = "tyLeHoaHong", required = false) String tyLeHoaHongRaw,
                                              RedirectAttributes redirectAttributes) {
         try {
+            if (tyLeHoaHongRaw == null || tyLeHoaHongRaw.isBlank()) {
+                throw new IllegalArgumentException("Vui lòng nhập tỷ lệ hoa hồng hợp lệ.");
+            }
+            BigDecimal tyLeHoaHong = new BigDecimal(tyLeHoaHongRaw.trim());
             cauHinhHeThongService.capNhatTyLeHoaHongSan(tyLeHoaHong);
             redirectAttributes.addFlashAttribute("message", "Đã cập nhật tỷ lệ chiết khấu hoa hồng nền tảng thành công sang " + tyLeHoaHong + "%!");
+        } catch (NumberFormatException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Tỷ lệ hoa hồng phải là số hợp lệ (ví dụ: 20).");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không thể cập nhật tỷ lệ hoa hồng: " + e.getMessage());
         }

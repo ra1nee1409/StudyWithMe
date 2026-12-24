@@ -18,7 +18,11 @@ public interface LichDayGiaSuService {
 
     LichDayGiaSu taoHoacCapNhatSlot(Long giangVienId, LichDaySlotRequest request);
 
+    LichDaySlotDto taoHoacCapNhatSlotDto(Long giangVienId, LichDaySlotRequest request);
+
     void xoaSlot(Long giangVienId, Long slotId);
 
     LichDayGiaSu toggleTrangThaiSlot(Long giangVienId, Long slotId);
+
+    LichDaySlotDto toggleTrangThaiSlotDto(Long giangVienId, Long slotId);
 }

@@ -30,19 +30,19 @@
       </div>
 
       <!-- Main Navigation (Desktop) -->
-      <nav class="hidden lg:flex items-center gap-1 xl:gap-2 shrink-0">
-        <a class="px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
+      <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1.5 shrink-0">
+        <a class="px-2.5 xl:px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
           th:classappend="${activePage == 'courses'} ? 'text-primary font-bold bg-accent-cyan-subtle' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'"
           th:href="@{/khoa-hoc}">Khóa Học</a>
-        <a class="px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
+        <a class="px-2.5 xl:px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
           th:classappend="${activePage == 'tutors'} ? 'text-primary font-bold bg-accent-cyan-subtle' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'"
           th:href="@{/gia-su}">Tìm Gia Sư</a>
-        <a class="px-3.5 py-2 rounded-lg text-on-surface-variant font-label-lg text-label-lg whitespace-nowrap hover:text-primary hover:bg-surface-container-low transition-colors"
+        <a class="px-2.5 xl:px-3.5 py-2 rounded-lg text-on-surface-variant font-label-lg text-label-lg whitespace-nowrap hover:text-primary hover:bg-surface-container-low transition-colors"
           th:href="@{/#lop-1-kem-1}">Các Cấp Học</a>
-        <a class="px-3.5 py-2 rounded-lg text-on-surface-variant font-label-lg text-label-lg whitespace-nowrap hover:text-primary hover:bg-surface-container-low transition-colors"
+        <a class="hidden 2xl:inline-flex px-3 py-2 rounded-lg text-on-surface-variant font-label-lg text-label-lg whitespace-nowrap hover:text-primary hover:bg-surface-container-low transition-colors"
           th:href="@{/#gia-su}">Gia Sư Nổi Bật</a>
         <a id="nav-become-tutor-link"
-          class="px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
+          class="px-2.5 xl:px-3.5 py-2 rounded-lg font-label-lg text-label-lg whitespace-nowrap transition-colors"
           th:classappend="${activePage == 'tutor-apply'} ? 'text-primary font-bold bg-accent-cyan-subtle' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'"
           th:href="@{/tro-thanh-giang-vien}">Trở Thành Giảng Viên</a>
       </nav>
@@ -715,6 +715,7 @@
       async function handleUserLogout() {
         localStorage.removeItem('studywithme_token');
         localStorage.removeItem('studywithme_user');
+        localStorage.removeItem('studywithme_cart');
         document.cookie = "studywithme_token=; path=/; max-age=0";
         try { await fetch('/api/auth/dang-xuat', { method: 'POST' }); } catch (_) {}
         window.location.href = '/';

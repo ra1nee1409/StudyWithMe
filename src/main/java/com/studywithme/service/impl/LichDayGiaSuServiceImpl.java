@@ -118,6 +118,12 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
 
     @Override
     @Transactional
+    public LichDaySlotDto taoHoacCapNhatSlotDto(Long giangVienId, LichDaySlotRequest request) {
+        return LichDaySlotDto.fromEntity(taoHoacCapNhatSlot(giangVienId, request));
+    }
+
+    @Override
+    @Transactional
     public void xoaSlot(Long giangVienId, Long slotId) {
         LichDayGiaSu slot = lichDayGiaSuRepository.findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ ID: " + slotId));
@@ -152,5 +158,11 @@ public class LichDayGiaSuServiceImpl implements LichDayGiaSuService {
             slot.setTrangThai(TrangThaiLichDay.CON_TRONG);
         }
         return lichDayGiaSuRepository.save(slot);
+    }
+
+    @Override
+    @Transactional
+    public LichDaySlotDto toggleTrangThaiSlotDto(Long giangVienId, Long slotId) {
+        return LichDaySlotDto.fromEntity(toggleTrangThaiSlot(giangVienId, slotId));
     }
 }

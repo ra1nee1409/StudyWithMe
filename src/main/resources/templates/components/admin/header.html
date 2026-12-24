@@ -10,7 +10,8 @@
       <span class="text-outline-variant">/</span>
       <span class="text-on-surface-variant">Hệ thống Quản trị</span>
       <span class="text-outline-variant">/</span>
-      <span class="text-primary font-semibold">Bảng điều khiển thực tế</span>
+      <span id="admin-breadcrumb-current" class="text-primary font-semibold"
+        th:text="${activeTab == 'users' ? 'Quản lý người dùng' : (activeTab == 'tutors' ? 'Phê duyệt gia sư KYC' : (activeTab == 'course-moderation' ? 'Kiểm duyệt khóa học' : (activeTab == 'classes' ? 'Lớp học trực tuyến' : (activeTab == 'categories' ? 'Quản lý danh mục' : (activeTab == 'banners' ? 'Quản lý banner' : (activeTab == 'payouts' ? 'Duyệt rút tiền' : (activeTab == 'transactions' ? 'Quản lý dòng tiền' : (activeTab == 'profile' ? 'Hồ sơ quản trị viên' : 'Bảng điều khiển tổng quan'))))))))}">Bảng điều khiển tổng quan</span>
     </div>
 
     <div class="flex items-center gap-4">
@@ -47,6 +48,11 @@
             const today = new Date();
             const options = { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric' };
             dateEl.textContent = today.toLocaleDateString('vi-VN', options);
+          }
+          const bcEl = document.getElementById('admin-breadcrumb-current');
+          const pageH1 = document.querySelector('main h1');
+          if (bcEl && pageH1 && pageH1.textContent.trim()) {
+            bcEl.textContent = pageH1.textContent.trim();
           }
         };
         if (document.readyState === 'loading') {
